@@ -4,8 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
-  Eye,
-  EyeOff,
   Maximize2,
   Minimize2,
   Pause,
@@ -42,6 +40,8 @@ const TIMER_MODES: Array<{ id: TimerMode; label: string; hint: string }> = [
   { id: "custom", label: "Custom", hint: "Configurable" },
 ];
 
+const AUTO_HIDE_DELAY_MS = 4000;
+
 export default function FocusRoomPage() {
   const { workspace, updateSettings } = useAppData();
   const {
@@ -61,10 +61,11 @@ export default function FocusRoomPage() {
     useSound();
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const [deepFocus, setDeepFocus] = useState(false);
+  const autoHideRef = useRef<number | null>(null);
+
   const [landscapeMode, setLandscapeMode] = useState(false);
   const [isPortraitViewport, setIsPortraitViewport] = useState(false);
-  const [hideControls, setHideControls] = useState(false);
+  const [controlsRevealed, setControlsRevealed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [soundDrawerOpen, setSoundDrawerOpen] = useState(false);
@@ -81,6 +82,45 @@ export default function FocusRoomPage() {
   const envId: FocusEnvironmentId = workspace.settings.defaultEnvironment ?? "minimal-black";
   const envMeta = FOCUS_ENVIRONMENTS.find((e) => e.id === envId) ?? FOCUS_ENVIRONMENTS[0];
   const isLightEnv = envMeta.isLight;
+
+  const overlayOpen = soundDrawerOpen || envMenuOpen || quickCaptureOpen;
+  const isRunning = timer.status === "running";
+  const controlsVisible = !isRunning || controlsRevealed || overlayOpen;
+
+  const clearAutoHide = useCallback(() => {
+    if (autoHideRef.current !== null) {
+      window.clearTimeout(autoHideRef.current);
+      autoHideRef.current = null;
+    }
+  }, []);
+
+  const revealControlsTemporarily = useCallback(() => {
+    clearAutoHide();
+    setControlsRevealed(true);
+    autoHideRef.current = window.setTimeout(() => {
+      setControlsRevealed(false);
+      autoHideRef.current = null;
+    }, AUTO_HIDE_DELAY_MS);
+  }, [clearAutoHide]);
+
+  // Keep auto-hide paused while an overlay (Sounds / Atmosphere / Quick Capture) is open
+  useEffect(() => {
+    if (!isRunning) {
+      clearAutoHide();
+      return;
+    }
+    if (overlayOpen) {
+      clearAutoHide();
+      return;
+    }
+    if (controlsRevealed && autoHideRef.current === null) {
+      autoHideRef.current = window.setTimeout(() => {
+        setControlsRevealed(false);
+        autoHideRef.current = null;
+      }, AUTO_HIDE_DELAY_MS);
+    }
+    return () => clearAutoHide();
+  }, [isRunning, overlayOpen, controlsRevealed, clearAutoHide]);
 
   useEffect(() => {
     const immediate = window.setTimeout(() => setNow(new Date()), 0);
@@ -147,6 +187,20 @@ export default function FocusRoomPage() {
     }
   }, []);
 
+  const handleStart = useCallback(() => {
+    clearAutoHide();
+    setControlsRevealed(false);
+    setEnvMenuOpen(false);
+    start();
+  }, [clearAutoHide, start]);
+
+  const handleResume = useCallback(() => {
+    clearAutoHide();
+    setControlsRevealed(false);
+    setEnvMenuOpen(false);
+    resume();
+  }, [clearAutoHide, resume]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -163,29 +217,23 @@ export default function FocusRoomPage() {
 
       if (e.code === "Space") {
         e.preventDefault();
-        if (timer.status === "idle") start();
+        if (timer.status === "idle") handleStart();
         else if (timer.status === "running") pause();
-        else resume();
+        else handleResume();
       } else if (e.key.toLowerCase() === "r" && timer.status !== "running") {
         reset();
       } else if (e.key.toLowerCase() === "f") {
         void toggleFullscreen();
-      } else if (e.key.toLowerCase() === "d") {
-        setDeepFocus((prev) => !prev);
-      } else if (e.key.toLowerCase() === "h") {
-        setHideControls((prev) => !prev);
       } else if (e.key.toLowerCase() === "n") {
         e.preventDefault();
         setQuickCaptureOpen(true);
       } else if (e.key === "Escape") {
-        setDeepFocus(false);
         setLandscapeMode(false);
-        setHideControls(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [timer.status, start, pause, resume, reset, toggleFullscreen]);
+  }, [timer.status, handleStart, pause, handleResume, reset, toggleFullscreen]);
 
   const textMain = isLightEnv ? "text-zinc-900" : "text-zinc-100";
   const textSub = isLightEnv ? "text-zinc-600" : "text-zinc-400";
@@ -198,11 +246,16 @@ export default function FocusRoomPage() {
   return (
     <div
       ref={containerRef}
+      onPointerDown={() => {
+        if (isRunning && controlsRevealed) {
+          revealControlsTemporarily();
+        }
+      }}
       className={cn(
         "relative flex flex-col justify-between overflow-hidden transition-all duration-300",
         forceRotateToLandscape
           ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-5"
-          : landscapeMode || deepFocus || isFullscreen
+          : landscapeMode || isFullscreen
           ? "fixed inset-0 z-50 min-h-screen p-4 sm:p-8 md:p-10"
           : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3.5"
       )}
@@ -212,11 +265,11 @@ export default function FocusRoomPage() {
         brightness={workspace.settings.environmentBrightness ?? 100}
       />
 
-      {/* Top HUD Bar */}
+      {/* Top HUD Bar (auto-hides when running until user taps timer) */}
       <div
         className={cn(
           "relative z-20 flex flex-wrap items-center justify-between gap-2.5 transition-opacity duration-300",
-          hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
+          !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -232,7 +285,7 @@ export default function FocusRoomPage() {
           ) : null}
           {workspace.settings.focusRemindersEnabled &&
           workspace.settings.distractionDomains.length > 0 &&
-          timer.status === "running" ? (
+          isRunning ? (
             <span
               className={cn(
                 "hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] backdrop-blur-xl",
@@ -272,21 +325,6 @@ export default function FocusRoomPage() {
           </button>
 
           <button
-            onClick={() => setDeepFocus((p) => !p)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition active:scale-[0.97] cursor-pointer",
-              deepFocus
-                ? isLightEnv
-                  ? "bg-zinc-900 text-white"
-                  : "bg-white text-zinc-950"
-                : "hover:bg-white/10"
-            )}
-            title="Deep Focus Mode (D)"
-          >
-            {deepFocus ? "Exit Focus" : "Deep Focus"}
-          </button>
-
-          <button
             onClick={() => void toggleLandscapeMode()}
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-full transition active:scale-[0.97] cursor-pointer",
@@ -303,15 +341,6 @@ export default function FocusRoomPage() {
           </button>
 
           <button
-            onClick={() => setHideControls((p) => !p)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
-            aria-label="Hide controls"
-            title="Hide Controls (H)"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-          </button>
-
-          <button
             onClick={() => void toggleFullscreen()}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
             aria-label="Toggle fullscreen"
@@ -321,94 +350,42 @@ export default function FocusRoomPage() {
           </button>
         </div>
 
-        {/* Mobile 3-line Options Menu (replaces multi-button bar clutter) */}
+        {/* Mobile 3-line Options Menu (works in portrait, fullscreen, and rotated landscape!) */}
         <div className="flex sm:hidden items-center gap-2">
-          {landscapeMode ? (
-            <button
-              onClick={() => void toggleLandscapeMode()}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl cursor-pointer",
-                panelBg
-              )}
-            >
-              Exit Landscape
-            </button>
-          ) : (
-            <>
-              {isFullscreen ? (
-                <button
-                  onClick={() => void toggleFullscreen()}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl cursor-pointer",
-                    panelBg
-                  )}
-                >
-                  <Minimize2 className="h-3.5 w-3.5" />
-                  Exit
-                </button>
-              ) : null}
-              <LiquidMenu
-                ariaLabel="Focus room options"
-                triggerClassName={cn("backdrop-blur-xl", panelBg)}
-                items={[
-                {
-                  id: "landscape",
-                  label: "Landscape Mode",
-                  icon: <Smartphone className="h-3.5 w-3.5 rotate-90" />,
-                  active: landscapeMode,
-                  onClick: () => void toggleLandscapeMode(),
-                },
-                {
-                  id: "deep-focus",
-                  label: deepFocus ? "Exit Deep Focus" : "Deep Focus Mode",
-                  icon: <Eye className="h-3.5 w-3.5" />,
-                  active: deepFocus,
-                  onClick: () => setDeepFocus((p) => !p),
-                },
-                {
-                  id: "sounds",
-                  label: isAnyPlaying ? "Room Sounds (On)" : "Room Sounds",
-                  icon: isAnyPlaying ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />,
-                  onClick: () => setSoundDrawerOpen((p) => !p),
-                },
-                {
-                  id: "capture",
-                  label: "Quick Capture Note",
-                  icon: <Zap className="h-3.5 w-3.5" />,
-                  onClick: () => setQuickCaptureOpen(true),
-                },
-                {
-                  id: "hide",
-                  label: "Hide Controls",
-                  icon: <EyeOff className="h-3.5 w-3.5" />,
-                  onClick: () => setHideControls(true),
-                },
-                {
-                  id: "fullscreen",
-                  label: isFullscreen ? "Exit Fullscreen" : "Fullscreen",
-                  icon: isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />,
-                  onClick: () => void toggleFullscreen(),
-                },
-              ]}
-            />
-            </>
-          )}
+          <LiquidMenu
+            inline={forceRotateToLandscape}
+            ariaLabel="Focus room options"
+            triggerClassName={cn("backdrop-blur-xl", panelBg)}
+            items={[
+              {
+                id: "landscape",
+                label: landscapeMode ? "Exit Landscape Mode" : "Landscape Mode",
+                icon: <Smartphone className="h-3.5 w-3.5 rotate-90" />,
+                active: landscapeMode,
+                onClick: () => void toggleLandscapeMode(),
+              },
+              {
+                id: "sounds",
+                label: isAnyPlaying ? "Room Sounds (On)" : "Room Sounds",
+                icon: isAnyPlaying ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />,
+                onClick: () => setSoundDrawerOpen((p) => !p),
+              },
+              {
+                id: "capture",
+                label: "Quick Capture Note",
+                icon: <Zap className="h-3.5 w-3.5" />,
+                onClick: () => setQuickCaptureOpen(true),
+              },
+              {
+                id: "fullscreen",
+                label: isFullscreen ? "Exit Fullscreen" : "Fullscreen",
+                icon: isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />,
+                onClick: () => void toggleFullscreen(),
+              },
+            ]}
+          />
         </div>
       </div>
-
-      {/* Subtle Floating Reveal Button when controls are hidden */}
-      {hideControls ? (
-        <button
-          onClick={() => setHideControls(false)}
-          className={cn(
-            "fixed right-5 top-5 z-50 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium backdrop-blur-md cursor-pointer",
-            panelBg
-          )}
-        >
-          <Eye className="h-3.5 w-3.5" />
-          Show Controls
-        </button>
-      ) : null}
 
       {/* Center Timer Stage */}
       <div
@@ -419,8 +396,8 @@ export default function FocusRoomPage() {
             : "py-6 sm:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
         )}
       >
-        {/* Mode Switcher (Hidden in Deep Focus or Landscape Standby) */}
-        {!deepFocus && !landscapeMode && !hideControls ? (
+        {/* Mode Switcher (Visible only when idle and not in landscape standby) */}
+        {timer.status === "idle" && !landscapeMode ? (
           <div className="mb-6 [@media(orientation:landscape)_and_(max-height:540px)]:mb-2.5 flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/10 bg-black/25 p-1.5 backdrop-blur-xl">
             {TIMER_MODES.map((m) => {
               const isActive =
@@ -438,9 +415,8 @@ export default function FocusRoomPage() {
                       setMode(m.id);
                     }
                   }}
-                  disabled={timer.status === "running"}
                   className={cn(
-                    "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer disabled:opacity-50",
+                    "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer",
                     isActive
                       ? isLightEnv
                         ? "bg-zinc-900 text-white shadow-sm"
@@ -455,7 +431,7 @@ export default function FocusRoomPage() {
           </div>
         ) : null}
 
-        {/* Large Apple-style Bold Precision Countdown / Stopwatch (click digits when idle to edit inline) */}
+        {/* Large Apple-style Bold Precision Countdown / Stopwatch */}
         {editingMinutes && timer.status === "idle" && timer.mode !== "stopwatch" ? (
           <form
             onSubmit={(e) => {
@@ -498,22 +474,30 @@ export default function FocusRoomPage() {
         ) : (
           <button
             type="button"
-            disabled={timer.status !== "idle" || timer.mode === "stopwatch"}
+            disabled={timer.status === "paused" && timer.mode === "stopwatch"}
             onClick={() => {
-              const currentMins = Math.max(1, Math.round(displaySeconds / 60));
-              setMinutesDraft(String(currentMins));
-              setEditingMinutes(true);
+              if (isRunning) {
+                revealControlsTemporarily();
+                return;
+              }
+              if (timer.status === "idle" && timer.mode !== "stopwatch") {
+                const currentMins = Math.max(1, Math.round(displaySeconds / 60));
+                setMinutesDraft(String(currentMins));
+                setEditingMinutes(true);
+              }
             }}
             title={
-              timer.status === "idle" && timer.mode !== "stopwatch"
+              isRunning
+                ? "Tap to show controls"
+                : timer.status === "idle" && timer.mode !== "stopwatch"
                 ? "Click to edit minutes inline"
                 : undefined
             }
             className={cn(
-              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[3.75rem] transition-opacity",
+              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[3.75rem] transition-opacity select-none",
               landscapeMode && "text-[5.5rem] sm:text-[7.5rem]",
-              timer.status === "idle" && timer.mode !== "stopwatch"
-                ? "cursor-pointer hover:opacity-85"
+              isRunning || (timer.status === "idle" && timer.mode !== "stopwatch")
+                ? "cursor-pointer hover:opacity-90"
                 : "cursor-default",
               textMain
             )}
@@ -522,8 +506,8 @@ export default function FocusRoomPage() {
           </button>
         )}
 
-        {/* Inline Custom Duration Controls (no popup modal) */}
-        {timer.mode === "custom" && timer.status === "idle" && !deepFocus && !hideControls ? (
+        {/* Inline Custom Duration Controls (when idle in Custom mode) */}
+        {timer.mode === "custom" && timer.status === "idle" && !landscapeMode ? (
           <div
             className={cn(
               "mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border px-4 py-1.5 text-xs backdrop-blur-xl",
@@ -590,9 +574,14 @@ export default function FocusRoomPage() {
           </div>
         ) : null}
 
-        {/* Minimal Session Progress Bar */}
+        {/* Minimal Session Progress Bar (auto-hides when running) */}
         {timer.mode !== "stopwatch" ? (
-          <div className="mt-6 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 w-full max-w-[260px] sm:max-w-sm">
+          <div
+            className={cn(
+              "mt-6 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 w-full max-w-[260px] sm:max-w-sm transition-opacity duration-300",
+              !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
+            )}
+          >
             <div
               className={cn(
                 "h-1.5 w-full overflow-hidden rounded-full",
@@ -610,16 +599,16 @@ export default function FocusRoomPage() {
           </div>
         ) : null}
 
-        {/* Primary Timer Controls */}
+        {/* Primary Timer Controls (auto-hides when running until user taps timer) */}
         <div
           className={cn(
             "mt-7 sm:mt-8 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 transition-opacity duration-300",
-            hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
+            !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
           )}
         >
           {timer.status === "idle" && (
             <button
-              onClick={start}
+              onClick={handleStart}
               className={cn(
                 "inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold shadow-sm transition active:scale-[0.97] cursor-pointer",
                 isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
@@ -645,7 +634,7 @@ export default function FocusRoomPage() {
 
           {timer.status === "paused" && (
             <button
-              onClick={resume}
+              onClick={handleResume}
               className={cn(
                 "inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold shadow-sm transition active:scale-[0.97] cursor-pointer",
                 isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
@@ -714,13 +703,11 @@ export default function FocusRoomPage() {
         </div>
       </div>
 
-      {/* Bottom Clean Atmosphere Selector */}
+      {/* Bottom Clean Atmosphere Selector (auto-hides when running until user taps timer) */}
       <div
         className={cn(
           "relative z-20 flex items-center justify-start transition-opacity duration-300",
-          deepFocus || landscapeMode || hideControls
-            ? "opacity-0 pointer-events-none"
-            : "opacity-100"
+          !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
         <div className="relative">
