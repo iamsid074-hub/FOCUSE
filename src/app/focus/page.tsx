@@ -17,7 +17,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Square,
-  Sun,
   Volume2,
   VolumeX,
   Zap,
@@ -37,9 +36,6 @@ import { formatClockTime, formatDurationSeconds } from "@/lib/format";
 import type { DistractionReason, FocusEnvironmentId, TimerMode } from "@/lib/types";
 
 const TIMER_MODES: Array<{ id: TimerMode; label: string; hint: string }> = [
-  { id: "pomodoro", label: "Pomodoro", hint: "25m / 5m" },
-  { id: "short_focus", label: "Short Focus", hint: "15m" },
-  { id: "long_focus", label: "Long Focus", hint: "50m" },
   { id: "countdown", label: "Countdown", hint: "30m" },
   { id: "stopwatch", label: "Stopwatch", hint: "Open" },
   { id: "custom", label: "Custom", hint: "Configurable" },
@@ -61,7 +57,6 @@ export default function FocusRoomPage() {
     displaySeconds,
     progressRatio,
     setMode,
-    setTaskId,
     start,
     pause,
     resume,
@@ -160,16 +155,6 @@ export default function FocusRoomPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [timer.status, start, pause, resume, reset, toggleFullscreen]);
 
-  const activeTask = workspace.tasks.find((t) => t.id === timer.taskId);
-  const openTasks = workspace.tasks.filter((t) => t.status !== "completed");
-
-  const sessionTypeLabel =
-    timer.sessionType === "focus"
-      ? "Focus Session"
-      : timer.sessionType === "short_break"
-      ? "Short Break"
-      : "Long Break";
-
   const textMain = isLightEnv ? "text-zinc-900" : "text-zinc-100";
   const textSub = isLightEnv ? "text-zinc-600" : "text-zinc-400";
   const panelBg = isLightEnv
@@ -199,19 +184,16 @@ export default function FocusRoomPage() {
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-xl",
-              panelBg
-            )}
-          >
-            <span>{sessionTypeLabel}</span>
-            {now ? (
-              <span className={cn("tabular-nums opacity-60", textSub)}>
-                · {formatClockTime(now, workspace.settings.timeFormat)}
-              </span>
-            ) : null}
-          </span>
+          {now ? (
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-medium tabular-nums backdrop-blur-xl",
+                panelBg
+              )}
+            >
+              {formatClockTime(now, workspace.settings.timeFormat)}
+            </span>
+          ) : null}
           {workspace.settings.focusRemindersEnabled &&
           workspace.settings.distractionDomains.length > 0 &&
           timer.status === "running" ? (
@@ -306,64 +288,37 @@ export default function FocusRoomPage() {
         {/* Mode Switcher (Hidden in Deep Focus while running) */}
         {!deepFocus && !hideControls ? (
           <div className="mb-6 flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/10 bg-black/25 p-1.5 backdrop-blur-xl">
-            {TIMER_MODES.map((m) => (
-              <button
-                key={m.id}
-                onClick={() => {
-                  if (m.id === "custom") {
-                    setCustomModalOpen(true);
-                  } else {
-                    setMode(m.id);
-                  }
-                }}
-                disabled={timer.status === "running"}
-                className={cn(
-                  "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer disabled:opacity-50",
-                  timer.mode === m.id
-                    ? isLightEnv
-                      ? "bg-zinc-900 text-white shadow-sm"
-                      : "bg-white text-zinc-950 shadow-sm"
-                    : cn(textSub, "hover:opacity-85")
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
+            {TIMER_MODES.map((m) => {
+              const isActive =
+                m.id === "countdown"
+                  ? timer.mode !== "stopwatch" && timer.mode !== "custom"
+                  : timer.mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => {
+                    if (m.id === "custom") {
+                      setCustomModalOpen(true);
+                    } else {
+                      setMode(m.id);
+                    }
+                  }}
+                  disabled={timer.status === "running"}
+                  className={cn(
+                    "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer disabled:opacity-50",
+                    isActive
+                      ? isLightEnv
+                        ? "bg-zinc-900 text-white shadow-sm"
+                        : "bg-white text-zinc-950 shadow-sm"
+                      : cn(textSub, "hover:opacity-85")
+                  )}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
           </div>
         ) : null}
-
-        {/* Linked Task Selector / Current Task Display */}
-        <div className="mb-3 w-full flex justify-center">
-          {deepFocus || timer.status === "running" ? (
-            <p className={cn("text-sm font-medium max-w-sm truncate px-4", textSub)}>
-              {activeTask ? activeTask.title : "Open Focus Session"}
-            </p>
-          ) : (
-            <div className="relative inline-flex items-center">
-              <select
-                value={timer.taskId ?? ""}
-                onChange={(e) => setTaskId(e.target.value || null)}
-                aria-label="Link task to focus session"
-                className={cn(
-                  "appearance-none max-w-[88vw] sm:max-w-sm truncate rounded-full border pl-4 pr-9 py-2 text-xs font-medium backdrop-blur-xl focus:outline-none cursor-pointer",
-                  panelBg
-                )}
-              >
-                <option value="" className="bg-zinc-900 text-zinc-100">
-                  No linked task (general study)
-                </option>
-                {openTasks.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-zinc-900 text-zinc-100">
-                    {t.title} ({t.subject})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className={cn("pointer-events-none absolute right-3 h-3.5 w-3.5 opacity-70", textSub)}
-              />
-            </div>
-          )}
-        </div>
 
         {/* Large Apple-style Bold Precision Countdown / Stopwatch */}
         <div
@@ -392,16 +347,8 @@ export default function FocusRoomPage() {
                 style={{ width: `${Math.round(progressRatio * 100)}%` }}
               />
             </div>
-            {timer.mode === "pomodoro" ? (
-              <p className={cn("mt-2 text-[11px] tabular-nums", textSub)}>
-                Cycle {(timer.completedPomodorosInCycle % workspace.settings.sessionsBeforeLongBreak) + 1}{" "}
-                of {workspace.settings.sessionsBeforeLongBreak}
-              </p>
-            ) : null}
           </div>
-        ) : (
-          <p className={cn("mt-4 text-xs", textSub)}>Stopwatch running continuously</p>
-        )}
+        ) : null}
 
         {/* Primary Timer Controls */}
         <div
@@ -521,10 +468,10 @@ export default function FocusRoomPage() {
         </div>
       </div>
 
-      {/* Bottom Clean Atmosphere Selector & Brightness Pill */}
+      {/* Bottom Clean Atmosphere Selector */}
       <div
         className={cn(
-          "relative z-20 flex items-center justify-between gap-3 transition-opacity duration-300",
+          "relative z-20 flex items-center justify-start transition-opacity duration-300",
           deepFocus || hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
@@ -591,26 +538,6 @@ export default function FocusRoomPage() {
               </div>
             </div>
           ) : null}
-        </div>
-
-        <div
-          className={cn(
-            "inline-flex h-9 items-center gap-2.5 rounded-full border px-3.5 backdrop-blur-xl",
-            panelBg
-          )}
-        >
-          <Sun className={cn("h-3.5 w-3.5", textSub)} />
-          <input
-            type="range"
-            min={30}
-            max={100}
-            value={workspace.settings.environmentBrightness ?? 100}
-            onChange={(e) =>
-              updateSettings({ environmentBrightness: Number(e.target.value) })
-            }
-            aria-label="Environment brightness"
-            className="w-20 sm:w-24 accent-current cursor-pointer"
-          />
         </div>
       </div>
 
