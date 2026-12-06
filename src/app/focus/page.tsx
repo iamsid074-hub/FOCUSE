@@ -252,12 +252,12 @@ export default function FocusRoomPage() {
         }
       }}
       className={cn(
-        "relative flex flex-col justify-between overflow-hidden transition-all duration-300",
+        "relative flex flex-col items-center justify-center overflow-hidden transition-all duration-300",
         forceRotateToLandscape
-          ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-5"
+          ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-4"
           : landscapeMode || isFullscreen
           ? "fixed inset-0 z-50 min-h-screen p-4 sm:p-8 md:p-10"
-          : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3.5"
+          : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3"
       )}
     >
       <FocusEnvironmentBackdrop
@@ -265,10 +265,12 @@ export default function FocusRoomPage() {
         brightness={workspace.settings.environmentBrightness ?? 100}
       />
 
-      {/* Top HUD Bar (auto-hides when running until user taps timer) */}
+      {/* Top HUD Bar (pinned top so center timer stays mathematically centered) */}
       <div
         className={cn(
-          "relative z-20 flex flex-wrap items-center justify-between gap-2.5 transition-opacity duration-300",
+          "absolute top-4 inset-x-4 sm:top-6 sm:inset-x-8 z-20 flex flex-wrap items-center justify-between gap-2 transition-opacity duration-300",
+          landscapeMode && "top-3 inset-x-4 sm:top-4 sm:inset-x-6",
+          "[@media(orientation:landscape)_and_(max-height:540px)]:top-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:inset-x-4",
           !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
@@ -276,7 +278,10 @@ export default function FocusRoomPage() {
           {now ? (
             <span
               className={cn(
-                "inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-medium tabular-nums backdrop-blur-xl",
+                "inline-flex items-center rounded-full border font-medium tabular-nums backdrop-blur-xl",
+                landscapeMode
+                  ? "px-2.5 py-1 text-[11px]"
+                  : "px-3.5 py-1.5 text-xs [@media(orientation:landscape)_and_(max-height:540px)]:px-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]",
                 panelBg
               )}
             >
@@ -288,7 +293,7 @@ export default function FocusRoomPage() {
           isRunning ? (
             <span
               className={cn(
-                "hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] backdrop-blur-xl",
+                "hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] backdrop-blur-xl",
                 panelBg
               )}
               title="Configured focus reminder list"
@@ -302,7 +307,9 @@ export default function FocusRoomPage() {
         {/* Desktop Capsule Actions */}
         <div
           className={cn(
-            "hidden sm:inline-flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
+            "hidden sm:inline-flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl origin-top-right transition-transform",
+            landscapeMode && "scale-90",
+            "[@media(orientation:landscape)_and_(max-height:540px)]:scale-90",
             panelBg
           )}
         >
@@ -355,7 +362,12 @@ export default function FocusRoomPage() {
           <LiquidMenu
             inline={forceRotateToLandscape}
             ariaLabel="Focus room options"
-            triggerClassName={cn("backdrop-blur-xl", panelBg)}
+            triggerClassName={cn(
+              "backdrop-blur-xl",
+              landscapeMode && "h-8 w-8",
+              "[@media(orientation:landscape)_and_(max-height:540px)]:h-8 [@media(orientation:landscape)_and_(max-height:540px)]:w-8",
+              panelBg
+            )}
             items={[
               {
                 id: "landscape",
@@ -387,18 +399,18 @@ export default function FocusRoomPage() {
         </div>
       </div>
 
-      {/* Center Timer Stage */}
+      {/* Center Timer Stage (mathematically centered in viewport) */}
       <div
         className={cn(
-          "relative z-10 mx-auto my-auto flex w-full max-w-2xl flex-col items-center text-center",
+          "relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center text-center",
           landscapeMode
-            ? "py-2"
-            : "py-6 sm:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
+            ? "py-0"
+            : "py-2 [@media(orientation:landscape)_and_(max-height:540px)]:py-0"
         )}
       >
         {/* Mode Switcher (Visible only when idle and not in landscape standby) */}
         {timer.status === "idle" && !landscapeMode ? (
-          <div className="mb-6 [@media(orientation:landscape)_and_(max-height:540px)]:mb-2.5 flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/10 bg-black/25 p-1.5 backdrop-blur-xl">
+          <div className="mb-5 [@media(orientation:landscape)_and_(max-height:540px)]:mb-2 [@media(orientation:landscape)_and_(max-height:540px)]:scale-90 flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/10 bg-black/25 p-1.5 backdrop-blur-xl">
             {TIMER_MODES.map((m) => {
               const isActive =
                 m.id === "countdown"
@@ -494,8 +506,8 @@ export default function FocusRoomPage() {
                 : undefined
             }
             className={cn(
-              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[3.75rem] transition-opacity select-none",
-              landscapeMode && "text-[5.5rem] sm:text-[7.5rem]",
+              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4.75rem,30dvh,9.5rem)] transition-opacity select-none",
+              landscapeMode && "text-[clamp(5.25rem,31vmin,12rem)] sm:text-[clamp(6rem,30vmin,12rem)]",
               isRunning || (timer.status === "idle" && timer.mode !== "stopwatch")
                 ? "cursor-pointer hover:opacity-90"
                 : "cursor-default",
@@ -578,7 +590,8 @@ export default function FocusRoomPage() {
         {timer.mode !== "stopwatch" ? (
           <div
             className={cn(
-              "mt-6 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 w-full max-w-[260px] sm:max-w-sm transition-opacity duration-300",
+              "mt-5 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 w-full max-w-[260px] sm:max-w-sm transition-opacity duration-300",
+              landscapeMode && "mt-3 max-w-[220px] sm:max-w-xs",
               !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
             )}
           >
@@ -602,7 +615,8 @@ export default function FocusRoomPage() {
         {/* Primary Timer Controls (auto-hides when running until user taps timer) */}
         <div
           className={cn(
-            "mt-7 sm:mt-8 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 transition-opacity duration-300",
+            "mt-7 sm:mt-8 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 [@media(orientation:landscape)_and_(max-height:540px)]:scale-90 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 transition-opacity duration-300",
+            landscapeMode && "mt-4 sm:mt-5 scale-90",
             !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
           )}
         >
@@ -703,10 +717,12 @@ export default function FocusRoomPage() {
         </div>
       </div>
 
-      {/* Bottom Clean Atmosphere Selector (auto-hides when running until user taps timer) */}
+      {/* Bottom Clean Atmosphere Selector (pinned bottom-left, auto-hides when running) */}
       <div
         className={cn(
-          "relative z-20 flex items-center justify-start transition-opacity duration-300",
+          "absolute bottom-4 left-4 sm:bottom-6 sm:left-8 z-20 flex items-center justify-start transition-opacity duration-300",
+          landscapeMode && "bottom-3 left-4 sm:bottom-4 sm:left-6",
+          "[@media(orientation:landscape)_and_(max-height:540px)]:bottom-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:left-4",
           !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
@@ -715,7 +731,10 @@ export default function FocusRoomPage() {
             type="button"
             onClick={() => setEnvMenuOpen((p) => !p)}
             className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
+              "inline-flex items-center gap-2 rounded-full border font-medium backdrop-blur-xl transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
+              landscapeMode
+                ? "h-7 px-2.5 text-[11px]"
+                : "h-9 px-3.5 text-xs [@media(orientation:landscape)_and_(max-height:540px)]:h-7 [@media(orientation:landscape)_and_(max-height:540px)]:px-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]",
               panelBg
             )}
           >
