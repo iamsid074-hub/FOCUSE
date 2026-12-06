@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ChevronDown,
   Eye,
   EyeOff,
   Maximize2,
@@ -14,6 +15,7 @@ import {
   ShieldAlert,
   SkipForward,
   SlidersHorizontal,
+  Sparkles,
   Square,
   Sun,
   Volume2,
@@ -78,6 +80,7 @@ export default function FocusRoomPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [soundDrawerOpen, setSoundDrawerOpen] = useState(false);
+  const [envMenuOpen, setEnvMenuOpen] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [distractionModalOpen, setDistractionModalOpen] = useState(false);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
@@ -191,28 +194,30 @@ export default function FocusRoomPage() {
       {/* Top HUD Bar */}
       <div
         className={cn(
-          "relative z-10 flex flex-wrap items-center justify-between gap-2.5 transition-opacity duration-300",
+          "relative z-20 flex flex-wrap items-center justify-between gap-2.5 transition-opacity duration-300",
           hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md",
+              "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-xl",
               panelBg
             )}
           >
-            {sessionTypeLabel}
-          </span>
-          <span className={cn("text-xs font-mono tabular-nums", textSub)}>
-            {now ? formatClockTime(now, workspace.settings.timeFormat) : ""}
+            <span>{sessionTypeLabel}</span>
+            {now ? (
+              <span className={cn("tabular-nums opacity-60", textSub)}>
+                · {formatClockTime(now, workspace.settings.timeFormat)}
+              </span>
+            ) : null}
           </span>
           {workspace.settings.focusRemindersEnabled &&
           workspace.settings.distractionDomains.length > 0 &&
           timer.status === "running" ? (
             <span
               className={cn(
-                "hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] backdrop-blur-md",
+                "hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] backdrop-blur-xl",
                 panelBg
               )}
               title="Configured focus reminder list"
@@ -223,13 +228,15 @@ export default function FocusRoomPage() {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div
+          className={cn(
+            "inline-flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
+            panelBg
+          )}
+        >
           <button
             onClick={() => setQuickCaptureOpen(true)}
-            className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
-              panelBg
-            )}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
             title="Quick Capture Note (N)"
           >
             <Zap className="h-3.5 w-3.5" />
@@ -238,10 +245,7 @@ export default function FocusRoomPage() {
 
           <button
             onClick={() => setSoundDrawerOpen((p) => !p)}
-            className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
-              panelBg
-            )}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
             title="Ambient Sound Controls"
           >
             {isAnyPlaying ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -251,36 +255,34 @@ export default function FocusRoomPage() {
           <button
             onClick={() => setDeepFocus((p) => !p)}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
-              panelBg
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition active:scale-[0.97] cursor-pointer",
+              deepFocus
+                ? isLightEnv
+                  ? "bg-zinc-900 text-white"
+                  : "bg-white text-zinc-950"
+                : "hover:bg-white/10"
             )}
             title="Deep Focus Mode (D)"
           >
-            {deepFocus ? "Exit Deep Focus" : "Deep Focus"}
+            {deepFocus ? "Exit Focus" : "Deep Focus"}
           </button>
 
           <button
             onClick={() => setHideControls((p) => !p)}
-            className={cn(
-              "inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
-              panelBg
-            )}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
             aria-label="Hide controls"
             title="Hide Controls (H)"
           >
-            <EyeOff className="h-4 w-4" />
+            <EyeOff className="h-3.5 w-3.5" />
           </button>
 
           <button
             onClick={() => void toggleFullscreen()}
-            className={cn(
-              "inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
-              panelBg
-            )}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
             aria-label="Toggle fullscreen"
             title="Fullscreen (F)"
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
         </div>
       </div>
@@ -331,37 +333,42 @@ export default function FocusRoomPage() {
         ) : null}
 
         {/* Linked Task Selector / Current Task Display */}
-        <div className="mb-4 w-full flex justify-center">
+        <div className="mb-3 w-full flex justify-center">
           {deepFocus || timer.status === "running" ? (
             <p className={cn("text-sm font-medium max-w-sm truncate px-4", textSub)}>
               {activeTask ? activeTask.title : "Open Focus Session"}
             </p>
           ) : (
-            <select
-              value={timer.taskId ?? ""}
-              onChange={(e) => setTaskId(e.target.value || null)}
-              aria-label="Link task to focus session"
-              className={cn(
-                "max-w-[88vw] sm:max-w-sm truncate rounded-full border px-4 py-2 text-xs font-medium backdrop-blur-xl focus:outline-none cursor-pointer",
-                panelBg
-              )}
-            >
-              <option value="" className="bg-zinc-900 text-zinc-100">
-                No linked task (general study)
-              </option>
-              {openTasks.map((t) => (
-                <option key={t.id} value={t.id} className="bg-zinc-900 text-zinc-100">
-                  {t.title} ({t.subject})
+            <div className="relative inline-flex items-center">
+              <select
+                value={timer.taskId ?? ""}
+                onChange={(e) => setTaskId(e.target.value || null)}
+                aria-label="Link task to focus session"
+                className={cn(
+                  "appearance-none max-w-[88vw] sm:max-w-sm truncate rounded-full border pl-4 pr-9 py-2 text-xs font-medium backdrop-blur-xl focus:outline-none cursor-pointer",
+                  panelBg
+                )}
+              >
+                <option value="" className="bg-zinc-900 text-zinc-100">
+                  No linked task (general study)
                 </option>
-              ))}
-            </select>
+                {openTasks.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-zinc-900 text-zinc-100">
+                    {t.title} ({t.subject})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className={cn("pointer-events-none absolute right-3 h-3.5 w-3.5 opacity-70", textSub)}
+              />
+            </div>
           )}
         </div>
 
-        {/* Large Precision Countdown / Stopwatch */}
+        {/* Large Apple-style Bold Precision Countdown / Stopwatch */}
         <div
           className={cn(
-            "font-mono text-[3.75rem] leading-none font-light tracking-tight tabular-nums sm:text-[6rem] md:text-[7.5rem]",
+            "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem]",
             textMain
           )}
         >
@@ -514,54 +521,85 @@ export default function FocusRoomPage() {
         </div>
       </div>
 
-      {/* Bottom Environment Switcher & Brightness Controls */}
+      {/* Bottom Clean Atmosphere Selector & Brightness Pill */}
       <div
         className={cn(
-          "relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between transition-opacity duration-300",
+          "relative z-20 flex items-center justify-between gap-3 transition-opacity duration-300",
           deepFocus || hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 sm:pb-0">
-          {FOCUS_ENVIRONMENTS.map((env) => (
-            <button
-              key={env.id}
-              onClick={() => updateSettings({ defaultEnvironment: env.id })}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setEnvMenuOpen((p) => !p)}
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
+              panelBg
+            )}
+          >
+            <Sparkles className="h-3.5 w-3.5 opacity-75" />
+            <span>{envMeta.name}</span>
+            <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+          </button>
+
+          {envMenuOpen ? (
+            <div
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-medium transition active:scale-[0.97] cursor-pointer",
-                envId === env.id
-                  ? isLightEnv
-                    ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-white/30 bg-white/15 text-white"
-                  : cn(
-                      isLightEnv
-                        ? "border-black/10 text-zinc-600 hover:bg-black/5"
-                        : "border-white/10 text-zinc-400 hover:bg-white/10"
-                    )
+                "absolute bottom-12 left-0 z-30 w-64 rounded-[24px] border p-2 shadow-2xl backdrop-blur-2xl",
+                isLightEnv
+                  ? "border-black/10 bg-white/90 text-zinc-900"
+                  : "border-white/12 bg-zinc-950/90 text-zinc-100"
               )}
             >
-              {env.name}
-            </button>
-          ))}
+              <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                Atmosphere
+              </p>
+              <div className="space-y-0.5">
+                {FOCUS_ENVIRONMENTS.map((env) => (
+                  <button
+                    key={env.id}
+                    type="button"
+                    onClick={() => {
+                      updateSettings({ defaultEnvironment: env.id });
+                      setEnvMenuOpen(false);
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-full px-3 py-2 text-left text-xs font-medium transition cursor-pointer",
+                      envId === env.id
+                        ? isLightEnv
+                          ? "bg-zinc-900 text-white"
+                          : "bg-white text-zinc-950"
+                        : isLightEnv
+                        ? "hover:bg-black/5"
+                        : "hover:bg-white/10"
+                    )}
+                  >
+                    <span>{env.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Sun className={cn("h-3.5 w-3.5", textSub)} />
-            <input
-              type="range"
-              min={30}
-              max={100}
-              value={workspace.settings.environmentBrightness ?? 100}
-              onChange={(e) =>
-                updateSettings({ environmentBrightness: Number(e.target.value) })
-              }
-              aria-label="Environment brightness"
-              className="w-24 accent-current cursor-pointer"
-            />
-          </div>
-          <span className={cn("hidden lg:inline text-[11px]", textSub)}>
-            Space: Play/Pause · D: Deep Focus · F: Fullscreen
-          </span>
+        <div
+          className={cn(
+            "inline-flex h-9 items-center gap-2.5 rounded-full border px-3.5 backdrop-blur-xl",
+            panelBg
+          )}
+        >
+          <Sun className={cn("h-3.5 w-3.5", textSub)} />
+          <input
+            type="range"
+            min={30}
+            max={100}
+            value={workspace.settings.environmentBrightness ?? 100}
+            onChange={(e) =>
+              updateSettings({ environmentBrightness: Number(e.target.value) })
+            }
+            aria-label="Environment brightness"
+            className="w-20 sm:w-24 accent-current cursor-pointer"
+          />
         </div>
       </div>
 
