@@ -96,6 +96,36 @@ body {
     0 16px 40px -16px rgba(0, 0, 0, 0.55);
 }
 
+.liquid-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(244, 244, 248, 0.68) 100%
+  );
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.04),
+    0 20px 44px -14px rgba(0, 0, 0, 0.16);
+}
+
+.dark .liquid-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(36, 36, 42, 0.72) 0%,
+    rgba(16, 16, 20, 0.64) 100%
+  );
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.05),
+    0 24px 52px -16px rgba(0, 0, 0, 0.78);
+}
+
 /* Minimal scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

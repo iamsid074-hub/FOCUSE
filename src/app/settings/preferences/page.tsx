@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Bell, Download, Plus, ShieldAlert, X } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Badge, Button, PageHeader, Surface } from "@/components/ui/primitives";
 import { useHydrated } from "@/lib/hooks/useHydrated";
 
@@ -309,14 +310,14 @@ export default function PreferencesSettingsPage() {
               Locale-ready architecture; English is currently active.
             </p>
           </div>
-          <select
+          <LiquidSelect
+            size="sm"
+            align="right"
             value={s.language}
-            onChange={(e) => updateSettings({ language: e.target.value })}
-            aria-label="Language"
-            className="rounded-xl border border-border-subtle bg-elevated px-3 py-1.5 text-xs text-text-primary"
-          >
-            <option value="en">English (US)</option>
-          </select>
+            onChange={(val) => updateSettings({ language: val })}
+            ariaLabel="Language"
+            options={[{ value: "en", label: "English (US)" }]}
+          />
         </div>
       </Surface>
     </div>

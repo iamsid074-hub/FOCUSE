@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useTimer } from "@/components/providers/TimerProvider";
+import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Button, EmptyState, Modal, PageHeader, Surface } from "@/components/ui/primitives";
 import { computeDashboardAndAnalytics } from "@/lib/analytics/metrics";
 import { cn } from "@/lib/cn";
@@ -272,32 +273,30 @@ export default function TasksPage() {
       {/* Optional Filter Row (only shown when Filter is toggled) */}
       {showFilters || hasActiveFilter ? (
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <LiquidSelect
+            size="sm"
             value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            aria-label="Filter by priority"
-            className="h-9 rounded-full border border-border-subtle bg-surface px-3.5 text-xs text-text-primary"
-          >
-            <option value="all">All Priorities</option>
-            <option value="urgent">Urgent</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
+            onChange={setPriorityFilter}
+            ariaLabel="Filter by priority"
+            options={[
+              { value: "all", label: "All Priorities" },
+              { value: "urgent", label: "Urgent" },
+              { value: "high", label: "High" },
+              { value: "medium", label: "Medium" },
+              { value: "low", label: "Low" },
+            ]}
+          />
 
-          <select
+          <LiquidSelect
+            size="sm"
             value={subjectFilter}
-            onChange={(e) => setSubjectFilter(e.target.value)}
-            aria-label="Filter by subject"
-            className="h-9 rounded-full border border-border-subtle bg-surface px-3.5 text-xs text-text-primary"
-          >
-            <option value="all">All Subjects</option>
-            {subjects.map((sub) => (
-              <option key={sub} value={sub}>
-                {sub}
-              </option>
-            ))}
-          </select>
+            onChange={setSubjectFilter}
+            ariaLabel="Filter by subject"
+            options={[
+              { value: "all", label: "All Subjects" },
+              ...subjects.map((sub) => ({ value: sub, label: sub })),
+            ]}
+          />
 
           {hasActiveFilter ? (
             <button
@@ -462,16 +461,20 @@ export default function TasksPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-text-secondary">Priority</label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
+              <div className="mt-1.5">
+                <LiquidSelect
+                  fullWidth
+                  value={priority}
+                  onChange={(val) => setPriority(val as TaskPriority)}
+                  ariaLabel="Task priority"
+                  options={[
+                    { value: "low", label: "Low" },
+                    { value: "medium", label: "Medium" },
+                    { value: "high", label: "High" },
+                    { value: "urgent", label: "Urgent" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 
@@ -511,16 +514,19 @@ export default function TasksPage() {
               Repeat task
             </label>
             {isRecurring ? (
-              <select
+              <LiquidSelect
+                size="sm"
+                align="right"
                 value={recurrenceRule ?? "daily"}
-                onChange={(e) => setRecurrenceRule(e.target.value as RecurrenceRule)}
-                className="rounded-full border border-border-subtle bg-surface px-3 py-1 text-xs text-text-primary"
-              >
-                <option value="daily">Daily</option>
-                <option value="weekdays">Weekdays</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
+                onChange={(val) => setRecurrenceRule(val as RecurrenceRule)}
+                ariaLabel="Recurrence frequency"
+                options={[
+                  { value: "daily", label: "Daily" },
+                  { value: "weekdays", label: "Weekdays" },
+                  { value: "weekly", label: "Weekly" },
+                  { value: "monthly", label: "Monthly" },
+                ]}
+              />
             ) : null}
           </div>
 

@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Badge, Button, EmptyState, PageHeader, Surface } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { formatDisplayDate } from "@/lib/format";
@@ -159,23 +160,20 @@ function NoteEditor({
               className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none"
             />
           </div>
-          <select
+          <LiquidSelect
+            size="sm"
+            fullWidth
             value={taskId}
-            onChange={(e) => {
-              const val = e.target.value;
+            onChange={(val) => {
               setTaskId(val);
               scheduleAutosave({ title, content, tagsRaw, taskId: val });
             }}
-            aria-label="Link note to task"
-            className="rounded-full bg-surface px-3.5 py-2 text-xs text-text-primary focus:outline-none"
-          >
-            <option value="">No linked task</option>
-            {tasks.map((t) => (
-              <option key={t.id} value={t.id}>
-                Task: {t.title}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Link note to task"
+            options={[
+              { value: "", label: "No linked task" },
+              ...tasks.map((t) => ({ value: t.id, label: `Task: ${t.title}` })),
+            ]}
+          />
         </div>
       ) : null}
 

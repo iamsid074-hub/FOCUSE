@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
   Eye,
@@ -588,55 +589,73 @@ export default function FocusRoomPage() {
             <ChevronDown className="h-3.5 w-3.5 opacity-60" />
           </button>
 
-          {envMenuOpen ? (
-            <div
-              className={cn(
-                "absolute bottom-12 left-0 z-30 w-64 rounded-[24px] border p-2 shadow-2xl backdrop-blur-2xl",
-                isLightEnv
-                  ? "border-black/10 bg-white/90 text-zinc-900"
-                  : "border-white/12 bg-zinc-950/90 text-zinc-100"
-              )}
-            >
-              <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
-                Atmosphere
-              </p>
-              <div className="space-y-1">
-                {FOCUS_ENVIRONMENTS.map((env) => (
-                  <button
-                    key={env.id}
-                    type="button"
-                    onClick={() => {
-                      updateSettings({ defaultEnvironment: env.id });
-                      setEnvMenuOpen(false);
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-2.5 rounded-full p-1.5 pr-3 text-left text-xs font-medium transition cursor-pointer",
-                      envId === env.id
-                        ? isLightEnv
-                          ? "bg-zinc-900 text-white"
-                          : "bg-white text-zinc-950"
-                        : isLightEnv
-                        ? "hover:bg-black/5"
-                        : "hover:bg-white/10"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/15",
-                        env.swatchClass
-                      )}
-                    >
-                      {env.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={env.imageUrl} alt="" className="h-full w-full object-cover" />
-                      ) : null}
-                    </span>
-                    <span className="truncate">{env.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          <AnimatePresence>
+            {envMenuOpen ? (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: 6 }}
+                transition={{ type: "spring", stiffness: 460, damping: 30, mass: 0.78 }}
+                style={{ transformOrigin: "bottom left" }}
+                className={cn(
+                  "liquid-glass absolute bottom-12 left-0 z-30 w-64 rounded-[24px] p-2",
+                  isLightEnv ? "text-zinc-900" : "text-zinc-100"
+                )}
+              >
+                <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                  Atmosphere
+                </p>
+                <div className="space-y-1">
+                  {FOCUS_ENVIRONMENTS.map((env) => {
+                    const active = envId === env.id;
+                    return (
+                      <button
+                        key={env.id}
+                        type="button"
+                        onClick={() => {
+                          updateSettings({ defaultEnvironment: env.id });
+                          setEnvMenuOpen(false);
+                        }}
+                        className={cn(
+                          "relative flex w-full items-center gap-2.5 rounded-full p-1.5 pr-3 text-left text-xs font-medium transition cursor-pointer",
+                          active
+                            ? isLightEnv
+                              ? "text-white"
+                              : "text-zinc-950"
+                            : isLightEnv
+                            ? "hover:bg-black/5"
+                            : "hover:bg-white/10"
+                        )}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="liquid-env-active"
+                            transition={{ type: "spring", stiffness: 500, damping: 34 }}
+                            className={cn(
+                              "absolute inset-0 rounded-full shadow-sm",
+                              isLightEnv ? "bg-zinc-900" : "bg-white"
+                            )}
+                          />
+                        ) : null}
+                        <span
+                          className={cn(
+                            "relative z-10 h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/15",
+                            env.swatchClass
+                          )}
+                        >
+                          {env.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={env.imageUrl} alt="" className="h-full w-full object-cover" />
+                          ) : null}
+                        </span>
+                        <span className="relative z-10 truncate">{env.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
 

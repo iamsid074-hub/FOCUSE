@@ -5,6 +5,7 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { FOCUS_ENVIRONMENTS } from "@/components/focus/FocusEnvironments";
+import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { PageHeader, Surface } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import type { ThemeMode, TimeFormat, UserSettings } from "@/lib/types";
@@ -64,28 +65,36 @@ export default function AppearanceSettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs text-text-secondary">Clock Format</label>
-            <select
-              value={s.timeFormat}
-              onChange={(e) => updateSettings({ timeFormat: e.target.value as TimeFormat })}
-              className="mt-1.5 w-full rounded-full border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary"
-            >
-              <option value="24h">24-hour (19:30)</option>
-              <option value="12h">12-hour (7:30 PM)</option>
-            </select>
+            <div className="mt-1.5">
+              <LiquidSelect
+                fullWidth
+                value={s.timeFormat}
+                onChange={(val) => updateSettings({ timeFormat: val as TimeFormat })}
+                ariaLabel="Clock Format"
+                options={[
+                  { value: "24h", label: "24-hour (19:30)" },
+                  { value: "12h", label: "12-hour (7:30 PM)" },
+                ]}
+              />
+            </div>
           </div>
           <div>
             <label className="block text-xs text-text-secondary">Date Format</label>
-            <select
-              value={s.dateFormat}
-              onChange={(e) =>
-                updateSettings({ dateFormat: e.target.value as UserSettings["dateFormat"] })
-              }
-              className="mt-1.5 w-full rounded-full border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary"
-            >
-              <option value="MMM d, yyyy">Dec 5, 2026</option>
-              <option value="dd/MM/yyyy">05/12/2026</option>
-              <option value="yyyy-MM-dd">2026-12-05</option>
-            </select>
+            <div className="mt-1.5">
+              <LiquidSelect
+                fullWidth
+                value={s.dateFormat}
+                onChange={(val) =>
+                  updateSettings({ dateFormat: val as UserSettings["dateFormat"] })
+                }
+                ariaLabel="Date Format"
+                options={[
+                  { value: "MMM d, yyyy", label: "Dec 5, 2026" },
+                  { value: "dd/MM/yyyy", label: "05/12/2026" },
+                  { value: "yyyy-MM-dd", label: "2026-12-05" },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </Surface>
