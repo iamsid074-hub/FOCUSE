@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
   ChevronDown,
   Eye,
   EyeOff,
@@ -32,21 +31,12 @@ import { Button, Modal } from "@/components/ui/primitives";
 import { SOUND_CHANNELS } from "@/lib/audio/sounds-catalog";
 import { cn } from "@/lib/cn";
 import { formatClockTime, formatDurationSeconds } from "@/lib/format";
-import type { DistractionReason, FocusEnvironmentId, TimerMode } from "@/lib/types";
+import type { FocusEnvironmentId, TimerMode } from "@/lib/types";
 
 const TIMER_MODES: Array<{ id: TimerMode; label: string; hint: string }> = [
   { id: "countdown", label: "Countdown", hint: "30m" },
   { id: "stopwatch", label: "Stopwatch", hint: "Open" },
   { id: "custom", label: "Custom", hint: "Configurable" },
-];
-
-const DISTRACTION_REASONS: Array<{ id: DistractionReason; label: string }> = [
-  { id: "phone", label: "Phone distraction" },
-  { id: "social_media", label: "Social media" },
-  { id: "random_thoughts", label: "Random thoughts" },
-  { id: "tiredness", label: "Tiredness" },
-  { id: "interruption", label: "External interruption" },
-  { id: "other", label: "Other" },
 ];
 
 export default function FocusRoomPage() {
@@ -63,7 +53,6 @@ export default function FocusRoomPage() {
     addMinutes,
     skipSession,
     endSessionEarly,
-    recordDistractionInSession,
   } = useTimer();
   const { activeSounds, volumes, toggleSound, setSoundVolume, stopAllSounds, isAnyPlaying } =
     useSound();
@@ -77,15 +66,12 @@ export default function FocusRoomPage() {
   const [envMenuOpen, setEnvMenuOpen] = useState(false);
   const [editingMinutes, setEditingMinutes] = useState(false);
   const [minutesDraft, setMinutesDraft] = useState("30");
-  const [distractionModalOpen, setDistractionModalOpen] = useState(false);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
 
   const [customFocusInput, setCustomFocusInput] = useState(timer.customFocusMinutes);
   const [customBreakInput, setCustomBreakInput] = useState(timer.customBreakMinutes);
   const [customFocusDraft, setCustomFocusDraft] = useState(String(timer.customFocusMinutes));
   const [customBreakDraft, setCustomBreakDraft] = useState(String(timer.customBreakMinutes));
-  const [distractionReason, setDistractionReason] = useState<DistractionReason>("phone");
-  const [distractionNotes, setDistractionNotes] = useState("");
 
   const envId: FocusEnvironmentId = workspace.settings.defaultEnvironment ?? "minimal-black";
   const envMeta = FOCUS_ENVIRONMENTS.find((e) => e.id === envId) ?? FOCUS_ENVIRONMENTS[0];
@@ -578,20 +564,6 @@ export default function FocusRoomPage() {
               <RotateCcw className="h-4 w-4" />
             </button>
           ) : null}
-
-          {timer.status !== "idle" && timer.sessionType === "focus" ? (
-            <button
-              onClick={() => setDistractionModalOpen(true)}
-              className={cn(
-                "inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-xs font-medium backdrop-blur-md active:scale-[0.97] cursor-pointer",
-                panelBg
-              )}
-              title="Record a distraction"
-            >
-              <AlertCircle className="h-3.5 w-3.5" />
-              Distracted ({timer.distractionCountThisSession})
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -717,55 +689,6 @@ export default function FocusRoomPage() {
             Done
           </Button>
         </div>
-      </Modal>
-
-      {/* Log Distraction Modal */}
-      <Modal
-        open={distractionModalOpen}
-        onClose={() => setDistractionModalOpen(false)}
-        title="Log Distraction"
-        subtitle="Awareness helps you understand what breaks your flow."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            recordDistractionInSession(distractionReason, distractionNotes.trim());
-            setDistractionNotes("");
-            setDistractionModalOpen(false);
-          }}
-          className="space-y-4"
-        >
-          <div className="grid grid-cols-2 gap-2">
-            {DISTRACTION_REASONS.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setDistractionReason(r.id)}
-                className={cn(
-                  "rounded-2xl border px-3.5 py-2.5 text-left text-xs cursor-pointer",
-                  distractionReason === r.id
-                    ? "border-border-strong bg-elevated font-medium text-text-primary"
-                    : "border-border-subtle text-text-secondary"
-                )}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <input
-            type="text"
-            value={distractionNotes}
-            onChange={(e) => setDistractionNotes(e.target.value)}
-            placeholder="Optional note..."
-            className="w-full rounded-2xl border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary"
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setDistractionModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Record & Refocus</Button>
-          </div>
-        </form>
       </Modal>
 
       <QuickCaptureDrawer open={quickCaptureOpen} onClose={() => setQuickCaptureOpen(false)} />

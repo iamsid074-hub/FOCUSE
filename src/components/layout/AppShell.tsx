@@ -25,7 +25,6 @@ import {
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useSound } from "@/components/providers/SoundProvider";
 import { useTimer } from "@/components/providers/TimerProvider";
-import { DistractionRecoveryModal } from "@/components/focus/DistractionRecoveryModal";
 import { QuickCaptureDrawer } from "@/components/focus/QuickCaptureDrawer";
 import { SessionCompleteModal } from "@/components/focus/SessionCompleteModal";
 import { ACHIEVEMENTS_CATALOG } from "@/lib/analytics/metrics";
@@ -413,7 +412,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ) : null}
 
       <SessionCompleteModal />
-      <DistractionRecoveryModal />
       <QuickCaptureDrawer open={quickCaptureOpen} onClose={() => setQuickCaptureOpen(false)} />
     </div>
   );

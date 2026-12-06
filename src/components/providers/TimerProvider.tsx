@@ -431,9 +431,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (prev.status !== "running") return prev;
       const added = prev.startedAtMs ? Math.max(0, Math.floor((now - prev.startedAtMs) / 1000)) : 0;
       const nextPauses = prev.pauseCountThisSession + 1;
-      if (prev.sessionType === "focus" && nextPauses >= 2) {
-        setRecoveryPromptOpen(true);
-      }
       return {
         ...prev,
         status: "paused",
