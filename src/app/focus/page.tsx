@@ -554,7 +554,7 @@ export default function FocusRoomPage() {
               <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
                 Atmosphere
               </p>
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {FOCUS_ENVIRONMENTS.map((env) => (
                   <button
                     key={env.id}
@@ -564,7 +564,7 @@ export default function FocusRoomPage() {
                       setEnvMenuOpen(false);
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-full px-3 py-2 text-left text-xs font-medium transition cursor-pointer",
+                      "flex w-full items-center gap-2.5 rounded-full p-1.5 pr-3 text-left text-xs font-medium transition cursor-pointer",
                       envId === env.id
                         ? isLightEnv
                           ? "bg-zinc-900 text-white"
@@ -574,7 +574,18 @@ export default function FocusRoomPage() {
                         : "hover:bg-white/10"
                     )}
                   >
-                    <span>{env.name}</span>
+                    <span
+                      className={cn(
+                        "h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/15",
+                        env.swatchClass
+                      )}
+                    >
+                      {env.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={env.imageUrl} alt="" className="h-full w-full object-cover" />
+                      ) : null}
+                    </span>
+                    <span className="truncate">{env.name}</span>
                   </button>
                 ))}
               </div>

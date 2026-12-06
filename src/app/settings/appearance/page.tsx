@@ -112,14 +112,29 @@ export default function AppearanceSettingsPage() {
                 key={env.id}
                 onClick={() => updateSettings({ defaultEnvironment: env.id })}
                 className={cn(
-                  "rounded-[22px] border p-4 text-left transition active:scale-[0.98] cursor-pointer",
+                  "flex items-center gap-3.5 rounded-[22px] border p-3 text-left transition active:scale-[0.98] cursor-pointer",
                   active
                     ? "border-accent-solid bg-elevated"
                     : "border-border-subtle hover:bg-elevated/50"
                 )}
               >
-                <p className="text-xs font-semibold text-text-primary">{env.name}</p>
-                <p className="mt-0.5 text-[11px] text-text-secondary">{env.description}</p>
+                <div
+                  className={cn(
+                    "h-12 w-16 shrink-0 overflow-hidden rounded-2xl border border-border-subtle",
+                    env.swatchClass
+                  )}
+                >
+                  {env.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={env.imageUrl} alt="" className="h-full w-full object-cover" />
+                  ) : null}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-text-primary">{env.name}</p>
+                  <p className="mt-0.5 text-[11px] text-text-secondary line-clamp-2">
+                    {env.description}
+                  </p>
+                </div>
               </button>
             );
           })}
