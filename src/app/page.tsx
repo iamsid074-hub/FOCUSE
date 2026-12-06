@@ -28,7 +28,7 @@ import {
 
 export default function HomePage() {
   const router = useRouter();
-  const { workspace, hydrated, toggleTaskComplete, loadDemoData } = useAppData();
+  const { workspace, hydrated, toggleTaskComplete } = useAppData();
   const { timer, setTaskId, start } = useTimer();
 
   const stats = useMemo(
@@ -216,16 +216,9 @@ export default function HomePage() {
                 title="No pending tasks for today"
                 description="Add a study task to track estimated vs. actual focus time, or jump straight into Focus Room."
                 action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Link href="/tasks">
-                      <Button size="sm">Create Task</Button>
-                    </Link>
-                    {workspace.sessions.length === 0 && workspace.tasks.length === 0 ? (
-                      <Button size="sm" variant="secondary" onClick={loadDemoData}>
-                        Load Demo Workspace
-                      </Button>
-                    ) : null}
-                  </div>
+                  <Link href="/tasks">
+                    <Button size="sm">Create Task</Button>
+                  </Link>
                 }
               />
             ) : (

@@ -87,7 +87,6 @@ export default function ProfileSettingsPage() {
     supabaseConfigured,
     updateProfile,
     exportPersonalData,
-    loadDemoData,
     clearWorkspaceData,
     signOut,
   } = useAppData();
@@ -164,18 +163,6 @@ export default function ProfileSettingsPage() {
           <Button variant="secondary" size="sm" onClick={exportPersonalData}>
             <Download className="h-3.5 w-3.5" />
             Export JSON
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl bg-elevated/60 p-4">
-          <div>
-            <p className="text-xs font-medium text-text-primary">Demo Preview Workspace</p>
-            <p className="text-xs text-text-secondary">
-              Populate explicitly labeled sample records to explore Analytics and Calendar.
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={loadDemoData}>
-            Load Demo Data
           </Button>
         </div>
 

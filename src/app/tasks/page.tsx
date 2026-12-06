@@ -3,20 +3,18 @@
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Calendar,
   CheckCircle2,
   Circle,
   Edit3,
   Play,
   Plus,
-  Repeat,
   Search,
-  Target,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useTimer } from "@/components/providers/TimerProvider";
-import { Badge, Button, EmptyState, Modal, PageHeader, Surface } from "@/components/ui/primitives";
+import { Button, EmptyState, Modal, PageHeader, Surface } from "@/components/ui/primitives";
 import { computeDashboardAndAnalytics } from "@/lib/analytics/metrics";
 import { cn } from "@/lib/cn";
 import { formatDisplayDate, formatMinutesReadable, toLocalDateKey } from "@/lib/format";
@@ -24,11 +22,11 @@ import type { RecurrenceRule, Task, TaskPriority } from "@/lib/types";
 
 type TaskView = "today" | "upcoming" | "completed" | "all";
 
-const PRIORITY_TONES: Record<TaskPriority, "neutral" | "info" | "warning" | "danger"> = {
-  low: "neutral",
-  medium: "info",
-  high: "warning",
-  urgent: "danger",
+const PRIORITY_DOT: Record<TaskPriority, string | null> = {
+  low: null,
+  medium: null,
+  high: "bg-amber-400",
+  urgent: "bg-rose-400",
 };
 
 export default function TasksPage() {
@@ -46,6 +44,7 @@ export default function TasksPage() {
 
   const [view, setView] = useState<TaskView>("today");
   const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
 
@@ -173,41 +172,32 @@ export default function TasksPage() {
     router.push("/focus");
   };
 
+  const hasActiveFilter = priorityFilter !== "all" || subjectFilter !== "all";
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Tasks"
-        subtitle="Organize your study workload, deadlines, and daily focus target."
+        subtitle="Keep track of what matters today."
         actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setGoalMinutesInput(stats.todayGoalMinutes);
-                setGoalModalOpen(true);
-              }}
-            >
-              <Target className="h-4 w-4" />
-              Daily Goal: {formatMinutesReadable(stats.todayGoalMinutes)}
-            </Button>
-            <Button onClick={openCreateModal}>
-              <Plus className="h-4 w-4" />
-              New Task
-            </Button>
-          </>
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            New Task
+          </Button>
         }
       />
 
-      {/* Daily Study Target Progress Bar */}
-      <Surface className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-medium text-text-secondary">Today&apos;s Study Target</p>
-            <p className="mt-0.5 text-sm font-semibold tabular-nums">
-              {formatMinutesReadable(stats.todayMinutes)} completed of{" "}
-              {formatMinutesReadable(stats.todayGoalMinutes)} ({stats.todayGoalPercent}%)
-            </p>
-          </div>
+      {/* Compact Daily Study Target Strip */}
+      <Surface className="px-5 py-4">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-text-secondary">
+            Today&apos;s Goal ·{" "}
+            <span className="font-semibold text-text-primary tabular-nums">
+              {formatMinutesReadable(stats.todayMinutes)} /{" "}
+              {formatMinutesReadable(stats.todayGoalMinutes)}
+            </span>{" "}
+            <span className="text-text-tertiary">({stats.todayGoalPercent}%)</span>
+          </span>
           <button
             onClick={() => {
               setGoalMinutesInput(stats.todayGoalMinutes);
@@ -215,10 +205,10 @@ export default function TasksPage() {
             }}
             className="text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer"
           >
-            Adjust target
+            Edit goal
           </button>
         </div>
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-elevated">
+        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
           <div
             className="h-full rounded-full bg-accent-solid transition-all duration-300"
             style={{ width: `${stats.todayGoalPercent}%` }}
@@ -226,15 +216,15 @@ export default function TasksPage() {
         </div>
       </Surface>
 
-      {/* View Tabs & Filters */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {/* Clean View Tabs & Search */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-full border border-border-subtle bg-surface p-1">
           {(
             [
               { id: "today", label: "Today" },
               { id: "upcoming", label: "Upcoming" },
               { id: "completed", label: "Completed" },
-              { id: "all", label: "All Tasks" },
+              { id: "all", label: "All" },
             ] as const
           ).map((tab) => (
             <button
@@ -252,23 +242,41 @@ export default function TasksPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <div className="relative col-span-2 sm:flex-initial">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:flex-initial">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-tertiary" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tasks..."
-              className="h-10 w-full sm:w-52 rounded-full border border-border-subtle bg-surface pl-9 pr-4 text-xs text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none"
+              className="h-9 w-full sm:w-48 rounded-full border border-border-subtle bg-surface pl-9 pr-4 text-xs text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none"
             />
           </div>
 
+          <button
+            onClick={() => setShowFilters((p) => !p)}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition cursor-pointer",
+              showFilters || hasActiveFilter
+                ? "border-border-strong bg-elevated text-text-primary"
+                : "border-border-subtle bg-surface text-text-secondary hover:text-text-primary"
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Filter</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Optional Filter Row (only shown when Filter is toggled) */}
+      {showFilters || hasActiveFilter ? (
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
             aria-label="Filter by priority"
-            className="h-10 rounded-full border border-border-subtle bg-surface px-3.5 text-xs text-text-primary"
+            className="h-9 rounded-full border border-border-subtle bg-surface px-3.5 text-xs text-text-primary"
           >
             <option value="all">All Priorities</option>
             <option value="urgent">Urgent</option>
@@ -281,7 +289,7 @@ export default function TasksPage() {
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value)}
             aria-label="Filter by subject"
-            className="h-10 rounded-full border border-border-subtle bg-surface px-3.5 text-xs text-text-primary"
+            className="h-9 rounded-full border border-border-subtle bg-surface px-3.5 text-xs text-text-primary"
           >
             <option value="all">All Subjects</option>
             {subjects.map((sub) => (
@@ -290,21 +298,33 @@ export default function TasksPage() {
               </option>
             ))}
           </select>
-        </div>
-      </div>
 
-      {/* Task List */}
-      <Surface className="divide-y divide-border-subtle">
+          {hasActiveFilter ? (
+            <button
+              onClick={() => {
+                setPriorityFilter("all");
+                setSubjectFilter("all");
+              }}
+              className="text-xs text-text-tertiary hover:text-text-primary px-2 cursor-pointer"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Calm Apple Reminders-style Task List */}
+      <Surface className="divide-y divide-border-subtle overflow-hidden">
         {filteredTasks.length === 0 ? (
           <div className="p-6">
             <EmptyState
               icon={<CheckCircle2 className="h-5 w-5" />}
-              title="No tasks match this view"
-              description="Create a task with a subject, priority, and estimated study duration to link directly to Focus Room."
+              title="No tasks here"
+              description="Add a study task to keep your day organized and link sessions."
               action={
                 <Button size="sm" onClick={openCreateModal}>
                   <Plus className="h-3.5 w-3.5" />
-                  Add Task
+                  New Task
                 </Button>
               }
             />
@@ -312,62 +332,59 @@ export default function TasksPage() {
         ) : (
           filteredTasks.map((task) => {
             const done = task.status === "completed";
+            const dotClass = PRIORITY_DOT[task.priority];
             return (
               <div
                 key={task.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-elevated/35 transition-colors"
+                className="flex flex-col gap-2.5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between hover:bg-elevated/35 transition-colors"
               >
-                <div className="flex items-start gap-3 min-w-0">
+                <div className="flex items-start gap-3.5 min-w-0">
                   <button
                     onClick={() => toggleTaskComplete(task.id)}
                     aria-label={done ? "Mark incomplete" : "Mark complete"}
                     className="mt-0.5 text-text-tertiary hover:text-text-primary shrink-0 cursor-pointer"
                   >
                     {done ? (
-                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />
+                      <CheckCircle2 className="h-5 w-5 text-emerald-400" />
                     ) : (
-                      <Circle className="h-4.5 w-4.5" />
+                      <Circle className="h-5 w-5" />
                     )}
                   </button>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2">
+                      {dotClass && !done ? (
+                        <span
+                          className={cn("h-2 w-2 rounded-full shrink-0", dotClass)}
+                          title={`${task.priority} priority`}
+                        />
+                      ) : null}
                       <p
                         className={cn(
-                          "text-sm font-medium",
+                          "text-[15px] font-medium leading-snug",
                           done ? "line-through text-text-tertiary" : "text-text-primary"
                         )}
                       >
                         {task.title}
                       </p>
-                      <Badge tone={PRIORITY_TONES[task.priority]}>{task.priority}</Badge>
-                      <Badge>{task.subject}</Badge>
-                      {task.isRecurring ? (
-                        <Badge>
-                          <Repeat className="h-2.5 w-2.5" />
-                          {task.recurrenceRule}
-                        </Badge>
-                      ) : null}
                     </div>
+
                     {task.description ? (
-                      <p className="mt-1 text-xs text-text-secondary line-clamp-2">
+                      <p className="mt-0.5 text-xs text-text-secondary line-clamp-1">
                         {task.description}
                       </p>
                     ) : null}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-text-tertiary tabular-nums">
-                      <span>
-                        Tracked: {task.actualMinutes}m / {task.estimatedMinutes}m est.
-                      </span>
-                      {task.deadline ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          Due {formatDisplayDate(task.deadline, workspace.settings.dateFormat)}
-                        </span>
-                      ) : null}
-                    </div>
+
+                    <p className="mt-1 text-xs text-text-tertiary tabular-nums">
+                      {task.subject} · {task.actualMinutes}/{task.estimatedMinutes}m
+                      {task.deadline
+                        ? ` · Due ${formatDisplayDate(task.deadline, workspace.settings.dateFormat)}`
+                        : ""}
+                      {task.isRecurring && task.recurrenceRule ? ` · ${task.recurrenceRule}` : ""}
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
                   {!done ? (
                     <Button
                       size="sm"
@@ -403,7 +420,7 @@ export default function TasksPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingTask ? "Edit Task" : "New Study Task"}
+        title={editingTask ? "Edit Task" : "New Task"}
       >
         <form onSubmit={handleSubmitTask} className="space-y-4">
           <div>
@@ -411,20 +428,23 @@ export default function TasksPage() {
             <input
               type="text"
               required
+              autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Complete Organic Chemistry Chapter 4"
+              placeholder="e.g., Complete Chapter 4 problems"
               className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary focus:border-border-strong focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-text-secondary">Description</label>
+            <label className="block text-xs font-medium text-text-secondary">
+              Notes (optional)
+            </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              placeholder="Scope, chapters, or success criteria..."
+              placeholder="Scope or details..."
               className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary focus:border-border-strong focus:outline-none"
             />
           </div>
@@ -467,7 +487,7 @@ export default function TasksPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-text-secondary">
-                Estimated Duration (min)
+                Duration (minutes)
               </label>
               <input
                 type="number"
@@ -488,7 +508,7 @@ export default function TasksPage() {
                 onChange={(e) => setIsRecurring(e.target.checked)}
                 className="rounded"
               />
-              Recurring task
+              Repeat task
             </label>
             {isRecurring ? (
               <select
@@ -517,8 +537,8 @@ export default function TasksPage() {
       <Modal
         open={goalModalOpen}
         onClose={() => setGoalModalOpen(false)}
-        title="Daily Study Target"
-        subtitle="Set your focus target for today and default daily goal."
+        title="Daily Study Goal"
+        subtitle="Set your focus target for today."
       >
         <form
           onSubmit={(e) => {

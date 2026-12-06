@@ -231,11 +231,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <span className="text-sm font-semibold tracking-tight">FOCUS OS</span>
             </Link>
-            {workspace.isDemoData ? (
-              <span className="truncate rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-medium text-amber-400">
-                Demo Data
-              </span>
-            ) : null}
           </div>
 
           <div className="flex items-center gap-2">
