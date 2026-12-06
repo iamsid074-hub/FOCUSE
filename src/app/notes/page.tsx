@@ -3,7 +3,19 @@
 import React, { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowLeft, FileText, Pin, Plus, Search, Tag, Trash2, Zap } from "lucide-react";
+import {
+  ArrowLeft,
+  Eye,
+  FileText,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  Zap,
+} from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { Badge, Button, EmptyState, PageHeader, Surface } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
@@ -13,17 +25,20 @@ import type { Note, Task } from "@/lib/types";
 function NoteEditor({
   note,
   tasks,
+  dateFormat,
   onUpdate,
   onDelete,
   onBackMobile,
 }: {
   note: Note;
   tasks: Task[];
+  dateFormat: "MMM d, yyyy" | "dd/MM/yyyy" | "yyyy-MM-dd";
   onUpdate: (id: string, patch: Partial<Note>) => void;
   onDelete: (id: string) => void;
   onBackMobile: () => void;
 }) {
-  const [mode, setMode] = useState<"edit" | "preview" | "split">("edit");
+  const [previewMode, setPreviewMode] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [title, setTitle] = useState(note.title);
   const [content, setContent] = useState(note.content);
   const [tagsRaw, setTagsRaw] = useState(note.tags.join(", "));
@@ -54,119 +69,141 @@ function NoteEditor({
     }, 350);
   };
 
+  const linkedTask = tasks.find((t) => t.id === taskId);
+
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      {/* Note Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
-        <div className="flex items-center gap-2">
+    <div className="flex flex-1 flex-col">
+      {/* Calm Minimal Top Bar */}
+      <div className="flex items-center justify-between gap-2 pb-4">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={onBackMobile}
             className="inline-flex lg:hidden items-center gap-1 rounded-full bg-elevated px-3 py-1.5 text-xs font-medium text-text-primary cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Notes
+            All Notes
           </button>
-
-          <div className="inline-flex rounded-full border border-border-subtle bg-elevated p-0.5">
-            {(["edit", "split", "preview"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium capitalize cursor-pointer",
-                  m === "split" && "hidden md:inline-block",
-                  mode === m
-                    ? "bg-surface text-text-primary shadow-sm"
-                    : "text-text-secondary hover:text-text-primary"
-                )}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
           <span className="text-[11px] text-text-tertiary">
             {saveState === "saving" ? "Saving..." : "Saved"}
           </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setPreviewMode((p) => !p)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition cursor-pointer",
+              previewMode
+                ? "bg-elevated text-text-primary"
+                : "text-text-secondary hover:bg-elevated/70 hover:text-text-primary"
+            )}
+            title={previewMode ? "Switch to writing" : "Preview Markdown"}
+          >
+            {previewMode ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            <span>{previewMode ? "Edit" : "Preview"}</span>
+          </button>
+
+          <button
+            onClick={() => setShowOptions((p) => !p)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition cursor-pointer",
+              showOptions
+                ? "bg-elevated text-text-primary"
+                : "text-text-secondary hover:bg-elevated/70 hover:text-text-primary"
+            )}
+            title="Tags & Linked Task"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Organize</span>
+          </button>
+
           <button
             onClick={() => onUpdate(note.id, { isPinned: !note.isPinned })}
+            aria-label={note.isPinned ? "Unpin note" : "Pin note"}
+            title={note.isPinned ? "Unpin" : "Pin note"}
             className={cn(
-              "rounded-full border px-3 py-1 text-xs inline-flex items-center gap-1 cursor-pointer",
+              "inline-flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer",
               note.isPinned
-                ? "border-border-strong bg-elevated text-text-primary"
-                : "border-border-subtle text-text-secondary"
+                ? "bg-elevated text-amber-400"
+                : "text-text-tertiary hover:bg-elevated/70 hover:text-text-primary"
             )}
           >
-            <Pin className="h-3 w-3" />
-            {note.isPinned ? "Pinned" : "Pin"}
+            <Pin className="h-3.5 w-3.5" />
           </button>
+
           <button
             onClick={() => onDelete(note.id)}
             aria-label="Delete note"
-            className="rounded-full p-2 text-text-tertiary hover:bg-rose-500/12 hover:text-rose-400 cursor-pointer"
+            title="Delete note"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-tertiary hover:bg-rose-500/12 hover:text-rose-400 transition cursor-pointer"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Title & Metadata */}
-      <input
-        type="text"
-        value={title}
-        onChange={(e) => {
-          const val = e.target.value;
-          setTitle(val);
-          scheduleAutosave({ title: val, content, tagsRaw, taskId });
-        }}
-        placeholder="Note title"
-        className="w-full bg-transparent text-xl font-semibold tracking-tight text-text-primary focus:outline-none"
-      />
-
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <div className="flex items-center gap-2 rounded-full border border-border-subtle bg-elevated px-4 py-2">
-          <Tag className="h-3.5 w-3.5 text-text-tertiary shrink-0" />
-          <input
-            type="text"
-            value={tagsRaw}
+      {/* Optional Organize Drawer (Tags & Linked Task — tucked away until clicked) */}
+      {showOptions ? (
+        <div className="mb-5 grid gap-2.5 rounded-2xl bg-elevated/70 p-3 sm:grid-cols-2">
+          <div className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2">
+            <Tag className="h-3.5 w-3.5 text-text-tertiary shrink-0" />
+            <input
+              type="text"
+              value={tagsRaw}
+              onChange={(e) => {
+                const val = e.target.value;
+                setTagsRaw(val);
+                scheduleAutosave({ title, content, tagsRaw: val, taskId });
+              }}
+              placeholder="Tags (e.g. physics, chapter-2)"
+              className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none"
+            />
+          </div>
+          <select
+            value={taskId}
             onChange={(e) => {
               const val = e.target.value;
-              setTagsRaw(val);
-              scheduleAutosave({ title, content, tagsRaw: val, taskId });
+              setTaskId(val);
+              scheduleAutosave({ title, content, tagsRaw, taskId: val });
             }}
-            placeholder="Tags (comma-separated)"
-            className="w-full bg-transparent text-xs text-text-primary focus:outline-none"
-          />
+            aria-label="Link note to task"
+            className="rounded-full bg-surface px-3.5 py-2 text-xs text-text-primary focus:outline-none"
+          >
+            <option value="">No linked task</option>
+            {tasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                Task: {t.title}
+              </option>
+            ))}
+          </select>
         </div>
-        <select
-          value={taskId}
+      ) : null}
+
+      {/* Apple Notes Document Surface */}
+      <div className="flex flex-1 flex-col">
+        <input
+          type="text"
+          value={title}
           onChange={(e) => {
             const val = e.target.value;
-            setTaskId(val);
-            scheduleAutosave({ title, content, tagsRaw, taskId: val });
+            setTitle(val);
+            scheduleAutosave({ title: val, content, tagsRaw, taskId });
           }}
-          aria-label="Link note to task"
-          className="rounded-full border border-border-subtle bg-elevated px-4 py-2 text-xs text-text-primary"
-        >
-          <option value="">No linked task</option>
-          {tasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              Task: {t.title}
-            </option>
-          ))}
-        </select>
-      </div>
+          placeholder="Untitled Note"
+          className="w-full bg-transparent text-2xl sm:text-[26px] font-semibold tracking-tight text-text-primary placeholder:text-text-tertiary focus:outline-none"
+        />
 
-      {/* Editor / Preview Area */}
-      <div
-        className={cn(
-          "grid flex-1 gap-4",
-          mode === "split" ? "md:grid-cols-2" : "grid-cols-1"
-        )}
-      >
-        {mode !== "preview" ? (
+        {/* Quiet Metadata Line */}
+        <div className="mt-1.5 mb-5 flex flex-wrap items-center gap-2 text-[11px] text-text-tertiary">
+          <span>{formatDisplayDate(note.updatedAt, dateFormat)}</span>
+          {linkedTask ? <span>· {linkedTask.title}</span> : null}
+          {note.tags.map((tag) => (
+            <Badge key={tag}>#{tag}</Badge>
+          ))}
+        </div>
+
+        {/* Borderless Writing / Reading Area */}
+        {!previewMode ? (
           <textarea
             value={content}
             onChange={(e) => {
@@ -174,29 +211,19 @@ function NoteEditor({
               setContent(val);
               scheduleAutosave({ title, content: val, tagsRaw, taskId });
             }}
-            placeholder="Write in Markdown..."
-            className="min-h-[300px] sm:min-h-[340px] w-full resize-none rounded-2xl border border-border-subtle bg-elevated/50 p-4 font-mono text-xs leading-relaxed text-text-primary focus:border-border-strong focus:outline-none"
+            placeholder="Start writing your thoughts..."
+            className="min-h-[380px] w-full flex-1 resize-none bg-transparent font-sans text-[15px] leading-7 text-text-primary placeholder:text-text-tertiary/70 focus:outline-none"
           />
-        ) : null}
-
-        {mode !== "edit" ? (
-          <div className="min-h-[300px] sm:min-h-[340px] overflow-y-auto rounded-2xl border border-border-subtle bg-canvas/40 p-4 text-sm leading-relaxed text-text-primary [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-3 [&_h2]:text-base [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded [&_code]:bg-elevated [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs [&_p]:my-2">
+        ) : (
+          <div className="min-h-[380px] flex-1 overflow-y-auto text-[15px] leading-7 text-text-primary [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded-md [&_code]:bg-elevated [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_p]:my-2.5">
             {content.trim() ? (
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
             ) : (
-              <p className="text-xs text-text-tertiary">Markdown preview appears here.</p>
+              <p className="text-sm text-text-tertiary">Nothing written yet.</p>
             )}
           </div>
-        ) : null}
+        )}
       </div>
-
-      {note.tags.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {note.tags.map((tag) => (
-            <Badge key={tag}>#{tag}</Badge>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -250,10 +277,10 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Notes"
-        subtitle="Markdown study notes, pinned references, and quick captures."
+        subtitle="Simple, distraction-free study notes."
         actions={
           <Button onClick={handleCreateNote}>
             <Plus className="h-4 w-4" />
@@ -262,11 +289,12 @@ export default function NotesPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Sidebar List (hidden on mobile when viewing editor) */}
-        <Surface
+      {/* Unified Calm Apple Notes Split Canvas */}
+      <Surface className="grid overflow-hidden lg:grid-cols-12 min-h-[600px]">
+        {/* Left Notes List */}
+        <div
           className={cn(
-            "flex-col p-4 lg:col-span-4 max-h-[75vh]",
+            "flex-col border-b lg:border-b-0 lg:border-r border-border-subtle bg-canvas/20 p-4 lg:col-span-4 max-h-[75vh]",
             mobileShowEditor && selectedNote ? "hidden lg:flex" : "flex"
           )}
         >
@@ -277,20 +305,20 @@ export default function NotesPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search notes & tags..."
-                className="h-10 w-full rounded-full border border-border-subtle bg-elevated pl-9 pr-4 text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none"
+                placeholder="Search notes..."
+                className="h-9 w-full rounded-full bg-elevated pl-9 pr-4 text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none"
               />
             </div>
 
             {allTags.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 <button
                   onClick={() => setTagFilter("all")}
                   className={cn(
-                    "rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer",
+                    "shrink-0 rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer transition",
                     tagFilter === "all"
                       ? "bg-accent-solid text-accent-solid-fg"
-                      : "bg-elevated text-text-secondary"
+                      : "bg-elevated/80 text-text-secondary hover:text-text-primary"
                   )}
                 >
                   All
@@ -300,10 +328,10 @@ export default function NotesPage() {
                     key={tag}
                     onClick={() => setTagFilter(tag)}
                     className={cn(
-                      "rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer",
+                      "shrink-0 rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer transition",
                       tagFilter === tag
                         ? "bg-accent-solid text-accent-solid-fg"
-                        : "bg-elevated text-text-secondary"
+                        : "bg-elevated/80 text-text-secondary hover:text-text-primary"
                     )}
                   >
                     #{tag}
@@ -313,51 +341,56 @@ export default function NotesPage() {
             ) : null}
           </div>
 
-          <div className="mt-4 flex-1 overflow-y-auto space-y-2 pr-1">
+          <div className="mt-4 flex-1 overflow-y-auto space-y-1 pr-0.5">
             {filteredNotes.length === 0 ? (
-              <p className="py-8 text-center text-xs text-text-secondary">
-                No notes yet. Create one or press ⌘J to quick-capture.
+              <p className="py-10 text-center text-xs text-text-secondary">
+                No notes yet. Tap New Note to start writing.
               </p>
             ) : (
-              filteredNotes.map((note) => (
-                <button
-                  key={note.id}
-                  onClick={() => {
-                    setSelectedId(note.id);
-                    setMobileShowEditor(true);
-                  }}
-                  className={cn(
-                    "w-full rounded-2xl p-3.5 text-left transition-colors cursor-pointer",
-                    selectedNote?.id === note.id
-                      ? "bg-elevated border border-border-strong"
-                      : "hover:bg-elevated/50 border border-transparent"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-xs font-semibold text-text-primary">{note.title}</p>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {note.isQuickCapture ? (
-                        <Zap className="h-3 w-3 text-amber-400" />
-                      ) : null}
-                      {note.isPinned ? <Pin className="h-3 w-3 text-text-secondary" /> : null}
+              filteredNotes.map((note) => {
+                const isSelected = selectedNote?.id === note.id;
+                return (
+                  <button
+                    key={note.id}
+                    onClick={() => {
+                      setSelectedId(note.id);
+                      setMobileShowEditor(true);
+                    }}
+                    className={cn(
+                      "w-full rounded-2xl px-3.5 py-3 text-left transition-colors cursor-pointer",
+                      isSelected ? "bg-elevated" : "hover:bg-elevated/45"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-medium text-text-primary">
+                        {note.title}
+                      </p>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {note.isQuickCapture ? (
+                          <Zap className="h-3 w-3 text-amber-400" />
+                        ) : null}
+                        {note.isPinned ? (
+                          <Pin className="h-3 w-3 text-amber-400" />
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-text-secondary">
-                    {note.content || "Empty note"}
-                  </p>
-                  <p className="mt-1.5 text-[10px] text-text-tertiary">
-                    {formatDisplayDate(note.updatedAt, workspace.settings.dateFormat)}
-                  </p>
-                </button>
-              ))
+                    <p className="mt-0.5 truncate text-xs text-text-secondary">
+                      {note.content.trim() || "No additional text"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-text-tertiary">
+                      {formatDisplayDate(note.updatedAt, workspace.settings.dateFormat)}
+                    </p>
+                  </button>
+                );
+              })
             )}
           </div>
-        </Surface>
+        </div>
 
-        {/* Markdown Editor & Preview */}
-        <Surface
+        {/* Right Editor Sheet */}
+        <div
           className={cn(
-            "flex-col p-4 sm:p-5 lg:col-span-8 min-h-[520px]",
+            "flex-col p-5 sm:p-7 lg:col-span-8",
             mobileShowEditor || !selectedNote ? "flex" : "hidden lg:flex"
           )}
         >
@@ -365,12 +398,12 @@ export default function NotesPage() {
             <div className="my-auto">
               <EmptyState
                 icon={<FileText className="h-5 w-5" />}
-                title="Select or create a note"
-                description="Write structured Markdown notes, tag concepts, and link notes directly to your study tasks."
+                title="No note selected"
+                description="Create a note to capture key concepts, formulas, or lecture takeaways."
                 action={
                   <Button size="sm" onClick={handleCreateNote}>
                     <Plus className="h-3.5 w-3.5" />
-                    Create Note
+                    New Note
                   </Button>
                 }
               />
@@ -380,6 +413,7 @@ export default function NotesPage() {
               key={selectedNote.id}
               note={selectedNote}
               tasks={workspace.tasks}
+              dateFormat={workspace.settings.dateFormat}
               onUpdate={updateNote}
               onBackMobile={() => setMobileShowEditor(false)}
               onDelete={(id) => {
@@ -389,8 +423,8 @@ export default function NotesPage() {
               }}
             />
           )}
-        </Surface>
-      </div>
+        </div>
+      </Surface>
     </div>
   );
 }
