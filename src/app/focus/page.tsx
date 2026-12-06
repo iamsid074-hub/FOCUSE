@@ -120,8 +120,8 @@ export default function FocusRoomPage() {
         unlock?: () => void;
       };
       if (next) {
-        if (document.fullscreenElement == null && containerRef.current?.requestFullscreen) {
-          await containerRef.current.requestFullscreen().catch(() => {});
+        if (document.fullscreenElement == null && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen().catch(() => {});
         }
         await orientation?.lock?.("landscape").catch(() => {});
       } else {
@@ -138,7 +138,7 @@ export default function FocusRoomPage() {
   const toggleFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) {
-        await (containerRef.current ?? document.documentElement).requestFullscreen();
+        await document.documentElement.requestFullscreen();
       } else {
         await document.exitFullscreen();
       }
@@ -202,7 +202,7 @@ export default function FocusRoomPage() {
         "relative flex flex-col justify-between overflow-hidden transition-all duration-300",
         forceRotateToLandscape
           ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-5"
-          : landscapeMode || deepFocus
+          : landscapeMode || deepFocus || isFullscreen
           ? "fixed inset-0 z-50 min-h-screen p-4 sm:p-8 md:p-10"
           : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3.5"
       )}
@@ -334,10 +334,23 @@ export default function FocusRoomPage() {
               Exit Landscape
             </button>
           ) : (
-            <LiquidMenu
-              ariaLabel="Focus room options"
-              triggerClassName={cn("backdrop-blur-xl", panelBg)}
-              items={[
+            <>
+              {isFullscreen ? (
+                <button
+                  onClick={() => void toggleFullscreen()}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl cursor-pointer",
+                    panelBg
+                  )}
+                >
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  Exit
+                </button>
+              ) : null}
+              <LiquidMenu
+                ariaLabel="Focus room options"
+                triggerClassName={cn("backdrop-blur-xl", panelBg)}
+                items={[
                 {
                   id: "landscape",
                   label: "Landscape Mode",
@@ -378,6 +391,7 @@ export default function FocusRoomPage() {
                 },
               ]}
             />
+            </>
           )}
         </div>
       </div>
