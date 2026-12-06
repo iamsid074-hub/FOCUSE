@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { LiquidMenu } from "@/components/ui/LiquidMenu";
 import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Badge, Button, EmptyState, PageHeader, Surface } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
@@ -90,56 +91,96 @@ function NoteEditor({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setPreviewMode((p) => !p)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition cursor-pointer",
-              previewMode
-                ? "bg-elevated text-text-primary"
-                : "text-text-secondary hover:bg-elevated/70 hover:text-text-primary"
-            )}
-            title={previewMode ? "Switch to writing" : "Preview Markdown"}
-          >
-            {previewMode ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>{previewMode ? "Edit" : "Preview"}</span>
-          </button>
+          {/* Desktop inline actions */}
+          <div className="hidden sm:flex items-center gap-1.5">
+            <button
+              onClick={() => setPreviewMode((p) => !p)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition cursor-pointer",
+                previewMode
+                  ? "bg-elevated text-text-primary"
+                  : "text-text-secondary hover:bg-elevated/70 hover:text-text-primary"
+              )}
+              title={previewMode ? "Switch to writing" : "Preview Markdown"}
+            >
+              {previewMode ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <span>{previewMode ? "Edit" : "Preview"}</span>
+            </button>
 
-          <button
-            onClick={() => setShowOptions((p) => !p)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition cursor-pointer",
-              showOptions
-                ? "bg-elevated text-text-primary"
-                : "text-text-secondary hover:bg-elevated/70 hover:text-text-primary"
-            )}
-            title="Tags & Linked Task"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Organize</span>
-          </button>
+            <button
+              onClick={() => setShowOptions((p) => !p)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition cursor-pointer",
+                showOptions
+                  ? "bg-elevated text-text-primary"
+                  : "text-text-secondary hover:bg-elevated/70 hover:text-text-primary"
+              )}
+              title="Tags & Linked Task"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Organize</span>
+            </button>
 
-          <button
-            onClick={() => onUpdate(note.id, { isPinned: !note.isPinned })}
-            aria-label={note.isPinned ? "Unpin note" : "Pin note"}
-            title={note.isPinned ? "Unpin" : "Pin note"}
-            className={cn(
-              "inline-flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer",
-              note.isPinned
-                ? "bg-elevated text-amber-400"
-                : "text-text-tertiary hover:bg-elevated/70 hover:text-text-primary"
-            )}
-          >
-            <Pin className="h-3.5 w-3.5" />
-          </button>
+            <button
+              onClick={() => onUpdate(note.id, { isPinned: !note.isPinned })}
+              aria-label={note.isPinned ? "Unpin note" : "Pin note"}
+              title={note.isPinned ? "Unpin" : "Pin note"}
+              className={cn(
+                "inline-flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer",
+                note.isPinned
+                  ? "bg-elevated text-amber-400"
+                  : "text-text-tertiary hover:bg-elevated/70 hover:text-text-primary"
+              )}
+            >
+              <Pin className="h-3.5 w-3.5" />
+            </button>
 
-          <button
-            onClick={() => onDelete(note.id)}
-            aria-label="Delete note"
-            title="Delete note"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-tertiary hover:bg-rose-500/12 hover:text-rose-400 transition cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+            <button
+              onClick={() => onDelete(note.id)}
+              aria-label="Delete note"
+              title="Delete note"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-tertiary hover:bg-rose-500/12 hover:text-rose-400 transition cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Mobile 3-line menu */}
+          <div className="sm:hidden">
+            <LiquidMenu
+              ariaLabel="Note actions"
+              items={[
+                {
+                  id: "preview",
+                  label: previewMode ? "Switch to Edit" : "Preview Markdown",
+                  icon: previewMode ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />,
+                  active: previewMode,
+                  onClick: () => setPreviewMode((p) => !p),
+                },
+                {
+                  id: "organize",
+                  label: showOptions ? "Hide Tags & Task" : "Organize (Tags & Task)",
+                  icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+                  active: showOptions,
+                  onClick: () => setShowOptions((p) => !p),
+                },
+                {
+                  id: "pin",
+                  label: note.isPinned ? "Unpin Note" : "Pin Note",
+                  icon: <Pin className="h-3.5 w-3.5" />,
+                  active: note.isPinned,
+                  onClick: () => onUpdate(note.id, { isPinned: !note.isPinned }),
+                },
+                {
+                  id: "delete",
+                  label: "Delete Note",
+                  icon: <Trash2 className="h-3.5 w-3.5" />,
+                  tone: "danger",
+                  onClick: () => onDelete(note.id),
+                },
+              ]}
+            />
+          </div>
         </div>
       </div>
 

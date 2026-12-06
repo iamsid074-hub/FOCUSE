@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useSound } from "@/components/providers/SoundProvider";
+import { LiquidMenu } from "@/components/ui/LiquidMenu";
 import { Badge, Button, Modal, PageHeader, Surface } from "@/components/ui/primitives";
 import { SOUND_CHANNELS } from "@/lib/audio/sounds-catalog";
 import { cn } from "@/lib/cn";
@@ -69,18 +70,42 @@ export default function SoundsPage() {
         subtitle="Real-time Web Audio synthesis mixer. Layer multiple channels for calm concentration."
         actions={
           <>
-            <Button
-              variant="secondary"
-              disabled={!isAnyPlaying}
-              onClick={() => setPresetModalOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              Save Mix
-            </Button>
-            <Button variant="danger" disabled={!isAnyPlaying} onClick={stopAllSounds}>
-              <Square className="h-3.5 w-3.5" />
-              Stop All
-            </Button>
+            <div className="hidden sm:flex items-center gap-2">
+              <Button
+                variant="secondary"
+                disabled={!isAnyPlaying}
+                onClick={() => setPresetModalOpen(true)}
+              >
+                <Plus className="h-4 w-4" />
+                Save Mix
+              </Button>
+              <Button variant="danger" disabled={!isAnyPlaying} onClick={stopAllSounds}>
+                <Square className="h-3.5 w-3.5" />
+                Stop All
+              </Button>
+            </div>
+            <div className="sm:hidden">
+              <LiquidMenu
+                ariaLabel="Sound mixer actions"
+                items={[
+                  {
+                    id: "save-mix",
+                    label: isAnyPlaying ? "Save Current Mix" : "Play a sound to save mix",
+                    icon: <Plus className="h-3.5 w-3.5" />,
+                    onClick: () => {
+                      if (isAnyPlaying) setPresetModalOpen(true);
+                    },
+                  },
+                  {
+                    id: "stop-all",
+                    label: "Stop All Sounds",
+                    icon: <Square className="h-3.5 w-3.5" />,
+                    tone: "danger",
+                    onClick: stopAllSounds,
+                  },
+                ]}
+              />
+            </div>
           </>
         }
       />

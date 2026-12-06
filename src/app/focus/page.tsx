@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ShieldAlert,
   SkipForward,
+  Smartphone,
   Sparkles,
   Square,
   Volume2,
@@ -28,6 +29,7 @@ import {
   FocusEnvironmentBackdrop,
 } from "@/components/focus/FocusEnvironments";
 import { QuickCaptureDrawer } from "@/components/focus/QuickCaptureDrawer";
+import { LiquidMenu } from "@/components/ui/LiquidMenu";
 import { Button, Modal } from "@/components/ui/primitives";
 import { SOUND_CHANNELS } from "@/lib/audio/sounds-catalog";
 import { cn } from "@/lib/cn";
@@ -60,6 +62,8 @@ export default function FocusRoomPage() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [deepFocus, setDeepFocus] = useState(false);
+  const [landscapeMode, setLandscapeMode] = useState(false);
+  const [isPortraitViewport, setIsPortraitViewport] = useState(false);
   const [hideControls, setHideControls] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
@@ -92,6 +96,44 @@ export default function FocusRoomPage() {
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
+
+  useEffect(() => {
+    const checkOrientation = () => {
+      setIsPortraitViewport(window.innerHeight > window.innerWidth);
+    };
+    const t = window.setTimeout(checkOrientation, 0);
+    window.addEventListener("resize", checkOrientation);
+    window.addEventListener("orientationchange", checkOrientation);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("resize", checkOrientation);
+      window.removeEventListener("orientationchange", checkOrientation);
+    };
+  }, []);
+
+  const toggleLandscapeMode = useCallback(async () => {
+    const next = !landscapeMode;
+    setLandscapeMode(next);
+    try {
+      const orientation = screen.orientation as unknown as {
+        lock?: (o: string) => Promise<void>;
+        unlock?: () => void;
+      };
+      if (next) {
+        if (document.fullscreenElement == null && containerRef.current?.requestFullscreen) {
+          await containerRef.current.requestFullscreen().catch(() => {});
+        }
+        await orientation?.lock?.("landscape").catch(() => {});
+      } else {
+        orientation?.unlock?.();
+        if (document.fullscreenElement) {
+          await document.exitFullscreen().catch(() => {});
+        }
+      }
+    } catch {
+      // Orientation lock not supported on iOS Safari — CSS rotated standby layout handles it cleanly
+    }
+  }, [landscapeMode]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -137,6 +179,7 @@ export default function FocusRoomPage() {
         setQuickCaptureOpen(true);
       } else if (e.key === "Escape") {
         setDeepFocus(false);
+        setLandscapeMode(false);
         setHideControls(false);
       }
     };
@@ -150,14 +193,18 @@ export default function FocusRoomPage() {
     ? "bg-black/[0.05] border-black/10 text-zinc-900"
     : "bg-white/[0.06] border-white/10 text-zinc-100";
 
+  const forceRotateToLandscape = landscapeMode && isPortraitViewport;
+
   return (
     <div
       ref={containerRef}
       className={cn(
         "relative flex flex-col justify-between overflow-hidden transition-all duration-300",
-        deepFocus
-          ? "fixed inset-0 z-40 min-h-screen p-5 sm:p-8 md:p-10"
-          : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8"
+        forceRotateToLandscape
+          ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-5"
+          : landscapeMode || deepFocus
+          ? "fixed inset-0 z-50 min-h-screen p-4 sm:p-8 md:p-10"
+          : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3.5"
       )}
     >
       <FocusEnvironmentBackdrop
@@ -199,9 +246,10 @@ export default function FocusRoomPage() {
           ) : null}
         </div>
 
+        {/* Desktop Capsule Actions */}
         <div
           className={cn(
-            "inline-flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
+            "hidden sm:inline-flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
             panelBg
           )}
         >
@@ -211,7 +259,7 @@ export default function FocusRoomPage() {
             title="Quick Capture Note (N)"
           >
             <Zap className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Capture</span>
+            <span>Capture</span>
           </button>
 
           <button
@@ -220,7 +268,7 @@ export default function FocusRoomPage() {
             title="Ambient Sound Controls"
           >
             {isAnyPlaying ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">{isAnyPlaying ? "Audio On" : "Sounds"}</span>
+            <span>{isAnyPlaying ? "Audio On" : "Sounds"}</span>
           </button>
 
           <button
@@ -236,6 +284,22 @@ export default function FocusRoomPage() {
             title="Deep Focus Mode (D)"
           >
             {deepFocus ? "Exit Focus" : "Deep Focus"}
+          </button>
+
+          <button
+            onClick={() => void toggleLandscapeMode()}
+            className={cn(
+              "inline-flex h-8 w-8 items-center justify-center rounded-full transition active:scale-[0.97] cursor-pointer",
+              landscapeMode
+                ? isLightEnv
+                  ? "bg-zinc-900 text-white"
+                  : "bg-white text-zinc-950"
+                : "hover:bg-white/10"
+            )}
+            aria-label="Toggle landscape mode"
+            title="Landscape Standby Mode"
+          >
+            <Smartphone className="h-3.5 w-3.5 rotate-90" />
           </button>
 
           <button
@@ -256,6 +320,66 @@ export default function FocusRoomPage() {
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
         </div>
+
+        {/* Mobile 3-line Options Menu (replaces multi-button bar clutter) */}
+        <div className="flex sm:hidden items-center gap-2">
+          {landscapeMode ? (
+            <button
+              onClick={() => void toggleLandscapeMode()}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl cursor-pointer",
+                panelBg
+              )}
+            >
+              Exit Landscape
+            </button>
+          ) : (
+            <LiquidMenu
+              ariaLabel="Focus room options"
+              triggerClassName={cn("backdrop-blur-xl", panelBg)}
+              items={[
+                {
+                  id: "landscape",
+                  label: "Landscape Mode",
+                  icon: <Smartphone className="h-3.5 w-3.5 rotate-90" />,
+                  active: landscapeMode,
+                  onClick: () => void toggleLandscapeMode(),
+                },
+                {
+                  id: "deep-focus",
+                  label: deepFocus ? "Exit Deep Focus" : "Deep Focus Mode",
+                  icon: <Eye className="h-3.5 w-3.5" />,
+                  active: deepFocus,
+                  onClick: () => setDeepFocus((p) => !p),
+                },
+                {
+                  id: "sounds",
+                  label: isAnyPlaying ? "Room Sounds (On)" : "Room Sounds",
+                  icon: isAnyPlaying ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />,
+                  onClick: () => setSoundDrawerOpen((p) => !p),
+                },
+                {
+                  id: "capture",
+                  label: "Quick Capture Note",
+                  icon: <Zap className="h-3.5 w-3.5" />,
+                  onClick: () => setQuickCaptureOpen(true),
+                },
+                {
+                  id: "hide",
+                  label: "Hide Controls",
+                  icon: <EyeOff className="h-3.5 w-3.5" />,
+                  onClick: () => setHideControls(true),
+                },
+                {
+                  id: "fullscreen",
+                  label: isFullscreen ? "Exit Fullscreen" : "Fullscreen",
+                  icon: isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />,
+                  onClick: () => void toggleFullscreen(),
+                },
+              ]}
+            />
+          )}
+        </div>
       </div>
 
       {/* Subtle Floating Reveal Button when controls are hidden */}
@@ -273,10 +397,17 @@ export default function FocusRoomPage() {
       ) : null}
 
       {/* Center Timer Stage */}
-      <div className="relative z-10 mx-auto my-auto flex w-full max-w-2xl flex-col items-center py-6 sm:py-8 text-center">
-        {/* Mode Switcher (Hidden in Deep Focus while running) */}
-        {!deepFocus && !hideControls ? (
-          <div className="mb-6 flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/10 bg-black/25 p-1.5 backdrop-blur-xl">
+      <div
+        className={cn(
+          "relative z-10 mx-auto my-auto flex w-full max-w-2xl flex-col items-center text-center",
+          landscapeMode
+            ? "py-2"
+            : "py-6 sm:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
+        )}
+      >
+        {/* Mode Switcher (Hidden in Deep Focus or Landscape Standby) */}
+        {!deepFocus && !landscapeMode && !hideControls ? (
+          <div className="mb-6 [@media(orientation:landscape)_and_(max-height:540px)]:mb-2.5 flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/10 bg-black/25 p-1.5 backdrop-blur-xl">
             {TIMER_MODES.map((m) => {
               const isActive =
                 m.id === "countdown"
@@ -365,7 +496,8 @@ export default function FocusRoomPage() {
                 : undefined
             }
             className={cn(
-              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] transition-opacity",
+              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[3.75rem] transition-opacity",
+              landscapeMode && "text-[5.5rem] sm:text-[7.5rem]",
               timer.status === "idle" && timer.mode !== "stopwatch"
                 ? "cursor-pointer hover:opacity-85"
                 : "cursor-default",
@@ -446,7 +578,7 @@ export default function FocusRoomPage() {
 
         {/* Minimal Session Progress Bar */}
         {timer.mode !== "stopwatch" ? (
-          <div className="mt-6 w-full max-w-[260px] sm:max-w-sm">
+          <div className="mt-6 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 w-full max-w-[260px] sm:max-w-sm">
             <div
               className={cn(
                 "h-1.5 w-full overflow-hidden rounded-full",
@@ -467,7 +599,7 @@ export default function FocusRoomPage() {
         {/* Primary Timer Controls */}
         <div
           className={cn(
-            "mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 transition-opacity duration-300",
+            "mt-7 sm:mt-8 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 transition-opacity duration-300",
             hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
           )}
         >
@@ -572,7 +704,9 @@ export default function FocusRoomPage() {
       <div
         className={cn(
           "relative z-20 flex items-center justify-start transition-opacity duration-300",
-          deepFocus || hideControls ? "opacity-0 pointer-events-none" : "opacity-100"
+          deepFocus || landscapeMode || hideControls
+            ? "opacity-0 pointer-events-none"
+            : "opacity-100"
         )}
       >
         <div className="relative">

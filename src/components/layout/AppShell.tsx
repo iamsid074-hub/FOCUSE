@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       : null;
 
   return (
-    <div className="flex min-h-screen bg-canvas text-text-primary">
+    <div className="flex min-h-screen overflow-x-hidden bg-canvas text-text-primary">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -221,9 +221,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col min-w-0 pb-24 md:pb-0">
+      <div className="flex flex-1 flex-col min-w-0 pb-24 [@media(orientation:landscape)_and_(max-height:540px)]:pb-4 md:pb-0">
         {/* Top contextual bar (Mobile Header + Active Timer/Audio status) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-canvas/85 px-4 backdrop-blur-xl md:px-8">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-canvas/85 px-4 backdrop-blur-xl md:px-8 [@media(orientation:landscape)_and_(max-height:540px)]:h-11">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link href="/" className="flex items-center gap-2 md:hidden shrink-0">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-solid text-accent-solid-fg text-xs font-bold">
@@ -255,25 +255,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {isAnyPlaying && pathname !== "/sounds" ? (
               <Link
                 href="/sounds"
-                className="flex items-center gap-1.5 rounded-full border border-border-subtle bg-elevated px-2.5 py-1.5 text-xs text-text-secondary hover:text-text-primary"
+                className="hidden sm:flex items-center gap-1.5 rounded-full border border-border-subtle bg-elevated px-2.5 py-1.5 text-xs text-text-secondary hover:text-text-primary"
                 aria-label="Ambient audio playing"
               >
                 <Volume2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Audio On</span>
+                <span>Audio On</span>
               </Link>
             ) : null}
 
             <button
-              onClick={() => setQuickCaptureOpen(true)}
-              className="flex md:hidden items-center justify-center rounded-full bg-elevated h-8 w-8 text-text-primary"
-              aria-label="Quick capture note"
-            >
-              <Zap className="h-3.5 w-3.5" />
-            </button>
-
-            <button
               onClick={() => setMobileMenuOpen(true)}
-              className="flex md:hidden items-center justify-center rounded-full bg-elevated h-8 w-8 text-text-secondary hover:text-text-primary"
+              className="flex md:hidden items-center justify-center rounded-full bg-elevated h-9 w-9 text-text-primary hover:bg-hover"
               aria-label="Open navigation menu"
             >
               <Menu className="h-4 w-4" />
@@ -281,14 +273,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-3">
           {children}
         </main>
       </div>
 
       {/* Floating Apple-style Mobile Bottom Navigation Pill */}
       <nav
-        className="apple-surface fixed bottom-3 inset-x-3 z-30 flex items-center justify-around rounded-full border border-border-strong bg-surface/90 px-2 py-1.5 backdrop-blur-xl md:hidden"
+        className="apple-surface fixed bottom-3 inset-x-3 z-30 flex items-center justify-around rounded-full border border-border-strong bg-surface/90 px-2 py-1.5 backdrop-blur-xl md:hidden [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
         aria-label="Mobile navigation"
       >
         {MOBILE_PRIMARY_NAV.map((item) => {
@@ -366,7 +358,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               ))}
             </div>
-            <div className="border-t border-border-subtle pt-4">
+            <div className="border-t border-border-subtle pt-4 space-y-2">
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setQuickCaptureOpen(true);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-elevated px-4 py-2.5 text-xs font-medium text-text-primary cursor-pointer"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Quick Capture Note
+              </button>
               <Link
                 href={user ? "/settings/profile" : "/auth"}
                 onClick={() => setMobileMenuOpen(false)}
