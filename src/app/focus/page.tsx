@@ -14,7 +14,6 @@ import {
   RotateCcw,
   ShieldAlert,
   SkipForward,
-  SlidersHorizontal,
   Sparkles,
   Square,
   Volume2,
@@ -76,12 +75,15 @@ export default function FocusRoomPage() {
   const [now, setNow] = useState<Date | null>(null);
   const [soundDrawerOpen, setSoundDrawerOpen] = useState(false);
   const [envMenuOpen, setEnvMenuOpen] = useState(false);
-  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [editingMinutes, setEditingMinutes] = useState(false);
+  const [minutesDraft, setMinutesDraft] = useState("30");
   const [distractionModalOpen, setDistractionModalOpen] = useState(false);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
 
   const [customFocusInput, setCustomFocusInput] = useState(timer.customFocusMinutes);
   const [customBreakInput, setCustomBreakInput] = useState(timer.customBreakMinutes);
+  const [customFocusDraft, setCustomFocusDraft] = useState(String(timer.customFocusMinutes));
+  const [customBreakDraft, setCustomBreakDraft] = useState(String(timer.customBreakMinutes));
   const [distractionReason, setDistractionReason] = useState<DistractionReason>("phone");
   const [distractionNotes, setDistractionNotes] = useState("");
 
@@ -297,8 +299,9 @@ export default function FocusRoomPage() {
                 <button
                   key={m.id}
                   onClick={() => {
+                    setEditingMinutes(false);
                     if (m.id === "custom") {
-                      setCustomModalOpen(true);
+                      setMode("custom", customFocusInput, customBreakInput);
                     } else {
                       setMode(m.id);
                     }
@@ -320,15 +323,139 @@ export default function FocusRoomPage() {
           </div>
         ) : null}
 
-        {/* Large Apple-style Bold Precision Countdown / Stopwatch */}
-        <div
-          className={cn(
-            "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem]",
-            textMain
-          )}
-        >
-          {formatDurationSeconds(displaySeconds)}
-        </div>
+        {/* Large Apple-style Bold Precision Countdown / Stopwatch (click digits when idle to edit inline) */}
+        {editingMinutes && timer.status === "idle" && timer.mode !== "stopwatch" ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const parsed = Math.max(1, Math.min(240, Number(minutesDraft) || customFocusInput));
+              setCustomFocusInput(parsed);
+              setCustomFocusDraft(String(parsed));
+              setMode("custom", parsed, customBreakInput);
+              setEditingMinutes(false);
+            }}
+            className="flex items-baseline justify-center gap-2"
+          >
+            <input
+              type="number"
+              min={1}
+              max={240}
+              autoFocus
+              value={minutesDraft}
+              onChange={(e) => setMinutesDraft(e.target.value)}
+              onBlur={() => {
+                const parsed = Math.max(1, Math.min(240, Number(minutesDraft) || customFocusInput));
+                setCustomFocusInput(parsed);
+                setCustomFocusDraft(String(parsed));
+                setMode("custom", parsed, customBreakInput);
+                setEditingMinutes(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setEditingMinutes(false);
+                }
+              }}
+              aria-label="Edit focus minutes"
+              className={cn(
+                "w-44 sm:w-56 bg-transparent text-center font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] border-b-2 border-white/30 focus:outline-none",
+                textMain
+              )}
+            />
+            <span className={cn("text-lg font-medium", textSub)}>min</span>
+          </form>
+        ) : (
+          <button
+            type="button"
+            disabled={timer.status !== "idle" || timer.mode === "stopwatch"}
+            onClick={() => {
+              const currentMins = Math.max(1, Math.round(displaySeconds / 60));
+              setMinutesDraft(String(currentMins));
+              setEditingMinutes(true);
+            }}
+            title={
+              timer.status === "idle" && timer.mode !== "stopwatch"
+                ? "Click to edit minutes inline"
+                : undefined
+            }
+            className={cn(
+              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] transition-opacity",
+              timer.status === "idle" && timer.mode !== "stopwatch"
+                ? "cursor-pointer hover:opacity-85"
+                : "cursor-default",
+              textMain
+            )}
+          >
+            {formatDurationSeconds(displaySeconds)}
+          </button>
+        )}
+
+        {/* Inline Custom Duration Controls (no popup modal) */}
+        {timer.mode === "custom" && timer.status === "idle" && !deepFocus && !hideControls ? (
+          <div
+            className={cn(
+              "mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border px-4 py-1.5 text-xs backdrop-blur-xl",
+              panelBg
+            )}
+          >
+            <label className="inline-flex items-center gap-1.5">
+              <span className={textSub}>Focus</span>
+              <input
+                type="number"
+                min={1}
+                max={240}
+                value={customFocusDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setCustomFocusDraft(raw);
+                  const n = Number(raw);
+                  if (raw.trim() !== "" && Number.isFinite(n) && n >= 1) {
+                    const clamped = Math.min(240, Math.round(n));
+                    setCustomFocusInput(clamped);
+                    setMode("custom", clamped, customBreakInput);
+                  }
+                }}
+                onBlur={() => {
+                  const clamped = Math.max(1, Math.min(240, Number(customFocusDraft) || customFocusInput));
+                  setCustomFocusInput(clamped);
+                  setCustomFocusDraft(String(clamped));
+                  setMode("custom", clamped, customBreakInput);
+                }}
+                aria-label="Custom focus minutes"
+                className="w-12 rounded-full bg-white/10 px-2 py-0.5 text-center font-semibold tabular-nums focus:outline-none"
+              />
+              <span className={textSub}>m</span>
+            </label>
+            <span className="opacity-25">|</span>
+            <label className="inline-flex items-center gap-1.5">
+              <span className={textSub}>Break</span>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={customBreakDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setCustomBreakDraft(raw);
+                  const n = Number(raw);
+                  if (raw.trim() !== "" && Number.isFinite(n) && n >= 1) {
+                    const clamped = Math.min(60, Math.round(n));
+                    setCustomBreakInput(clamped);
+                    setMode("custom", customFocusInput, clamped);
+                  }
+                }}
+                onBlur={() => {
+                  const clamped = Math.max(1, Math.min(60, Number(customBreakDraft) || customBreakInput));
+                  setCustomBreakInput(clamped);
+                  setCustomBreakDraft(String(clamped));
+                  setMode("custom", customFocusInput, clamped);
+                }}
+                aria-label="Custom break minutes"
+                className="w-12 rounded-full bg-white/10 px-2 py-0.5 text-center font-semibold tabular-nums focus:outline-none"
+              />
+              <span className={textSub}>m</span>
+            </label>
+          </div>
+        ) : null}
 
         {/* Minimal Session Progress Bar */}
         {timer.mode !== "stopwatch" ? (
@@ -590,61 +717,6 @@ export default function FocusRoomPage() {
             Done
           </Button>
         </div>
-      </Modal>
-
-      {/* Custom Timer Modal */}
-      <Modal
-        open={customModalOpen}
-        onClose={() => setCustomModalOpen(false)}
-        title="Custom Timer"
-        subtitle="Set bespoke focus and break durations."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setMode("custom", customFocusInput, customBreakInput);
-            setCustomModalOpen(false);
-          }}
-          className="space-y-4"
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-text-secondary">
-                Focus (minutes)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={240}
-                value={customFocusInput}
-                onChange={(e) => setCustomFocusInput(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-sm text-text-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-text-secondary">
-                Break (minutes)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={60}
-                value={customBreakInput}
-                onChange={(e) => setCustomBreakInput(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-sm text-text-primary"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setCustomModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Apply Custom Timer
-            </Button>
-          </div>
-        </form>
       </Modal>
 
       {/* Log Distraction Modal */}
