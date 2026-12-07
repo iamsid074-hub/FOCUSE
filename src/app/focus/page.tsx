@@ -75,9 +75,6 @@ export default function FocusRoomPage() {
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
 
   const [customFocusInput, setCustomFocusInput] = useState(timer.customFocusMinutes);
-  const [customBreakInput, setCustomBreakInput] = useState(timer.customBreakMinutes);
-  const [customFocusDraft, setCustomFocusDraft] = useState(String(timer.customFocusMinutes));
-  const [customBreakDraft, setCustomBreakDraft] = useState(String(timer.customBreakMinutes));
 
   const envId: FocusEnvironmentId = workspace.settings.defaultEnvironment ?? "minimal-black";
   const envMeta = FOCUS_ENVIRONMENTS.find((e) => e.id === envId) ?? FOCUS_ENVIRONMENTS[0];
@@ -200,6 +197,13 @@ export default function FocusRoomPage() {
     setEnvMenuOpen(false);
     resume();
   }, [clearAutoHide, resume]);
+
+  const commitInlineMinutes = useCallback(() => {
+    const parsed = Math.max(1, Math.min(240, Number(minutesDraft) || customFocusInput));
+    setCustomFocusInput(parsed);
+    setMode("custom", parsed, timer.customBreakMinutes);
+    setEditingMinutes(false);
+  }, [minutesDraft, customFocusInput, setMode, timer.customBreakMinutes]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -422,7 +426,7 @@ export default function FocusRoomPage() {
                   onClick={() => {
                     setEditingMinutes(false);
                     if (m.id === "custom") {
-                      setMode("custom", customFocusInput, customBreakInput);
+                      setMode("custom", customFocusInput, timer.customBreakMinutes);
                     } else {
                       setMode(m.id);
                     }
@@ -448,11 +452,7 @@ export default function FocusRoomPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const parsed = Math.max(1, Math.min(240, Number(minutesDraft) || customFocusInput));
-              setCustomFocusInput(parsed);
-              setCustomFocusDraft(String(parsed));
-              setMode("custom", parsed, customBreakInput);
-              setEditingMinutes(false);
+              commitInlineMinutes();
             }}
             className="flex items-baseline justify-center gap-2"
           >
@@ -463,13 +463,7 @@ export default function FocusRoomPage() {
               autoFocus
               value={minutesDraft}
               onChange={(e) => setMinutesDraft(e.target.value)}
-              onBlur={() => {
-                const parsed = Math.max(1, Math.min(240, Number(minutesDraft) || customFocusInput));
-                setCustomFocusInput(parsed);
-                setCustomFocusDraft(String(parsed));
-                setMode("custom", parsed, customBreakInput);
-                setEditingMinutes(false);
-              }}
+              onBlur={commitInlineMinutes}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setEditingMinutes(false);
@@ -477,7 +471,9 @@ export default function FocusRoomPage() {
               }}
               aria-label="Edit focus minutes"
               className={cn(
-                "w-44 sm:w-56 bg-transparent text-center font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] border-b-2 border-white/30 focus:outline-none",
+                "w-44 sm:w-56 bg-transparent text-center font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4.75rem,30dvh,9.5rem)] border-b-2 focus:outline-none",
+                landscapeMode && "text-[clamp(5.25rem,31vmin,12rem)] sm:text-[clamp(6rem,30vmin,12rem)]",
+                isLightEnv ? "border-black/25" : "border-white/30",
                 textMain
               )}
             />
@@ -517,74 +513,6 @@ export default function FocusRoomPage() {
             {formatDurationSeconds(displaySeconds)}
           </button>
         )}
-
-        {/* Inline Custom Duration Controls (when idle in Custom mode) */}
-        {timer.mode === "custom" && timer.status === "idle" && !landscapeMode ? (
-          <div
-            className={cn(
-              "mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border px-4 py-1.5 text-xs backdrop-blur-xl",
-              panelBg
-            )}
-          >
-            <label className="inline-flex items-center gap-1.5">
-              <span className={textSub}>Focus</span>
-              <input
-                type="number"
-                min={1}
-                max={240}
-                value={customFocusDraft}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setCustomFocusDraft(raw);
-                  const n = Number(raw);
-                  if (raw.trim() !== "" && Number.isFinite(n) && n >= 1) {
-                    const clamped = Math.min(240, Math.round(n));
-                    setCustomFocusInput(clamped);
-                    setMode("custom", clamped, customBreakInput);
-                  }
-                }}
-                onBlur={() => {
-                  const clamped = Math.max(1, Math.min(240, Number(customFocusDraft) || customFocusInput));
-                  setCustomFocusInput(clamped);
-                  setCustomFocusDraft(String(clamped));
-                  setMode("custom", clamped, customBreakInput);
-                }}
-                aria-label="Custom focus minutes"
-                className="w-12 rounded-full bg-white/10 px-2 py-0.5 text-center font-semibold tabular-nums focus:outline-none"
-              />
-              <span className={textSub}>m</span>
-            </label>
-            <span className="opacity-25">|</span>
-            <label className="inline-flex items-center gap-1.5">
-              <span className={textSub}>Break</span>
-              <input
-                type="number"
-                min={1}
-                max={60}
-                value={customBreakDraft}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setCustomBreakDraft(raw);
-                  const n = Number(raw);
-                  if (raw.trim() !== "" && Number.isFinite(n) && n >= 1) {
-                    const clamped = Math.min(60, Math.round(n));
-                    setCustomBreakInput(clamped);
-                    setMode("custom", customFocusInput, clamped);
-                  }
-                }}
-                onBlur={() => {
-                  const clamped = Math.max(1, Math.min(60, Number(customBreakDraft) || customBreakInput));
-                  setCustomBreakInput(clamped);
-                  setCustomBreakDraft(String(clamped));
-                  setMode("custom", customFocusInput, clamped);
-                }}
-                aria-label="Custom break minutes"
-                className="w-12 rounded-full bg-white/10 px-2 py-0.5 text-center font-semibold tabular-nums focus:outline-none"
-              />
-              <span className={textSub}>m</span>
-            </label>
-          </div>
-        ) : null}
 
         {/* Minimal Session Progress Bar (auto-hides when running) */}
         {timer.mode !== "stopwatch" ? (
