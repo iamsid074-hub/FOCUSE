@@ -513,6 +513,7 @@ export default function FocusRoomPage() {
                 id: "home",
                 label: "Back to Home",
                 icon: <Home className="h-3.5 w-3.5" />,
+                detached: true,
                 onClick: () => void handleBackHome(),
               },
             ]}
