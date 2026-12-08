@@ -27,6 +27,7 @@ import {
   FocusEnvironmentBackdrop,
 } from "@/components/focus/FocusEnvironments";
 import { QuickCaptureDrawer } from "@/components/focus/QuickCaptureDrawer";
+import { AnimatedNumericText } from "@/components/ui/AnimatedNumericText";
 import { LiquidMenu } from "@/components/ui/LiquidMenu";
 import { Button, Modal } from "@/components/ui/primitives";
 import { SOUND_CHANNELS } from "@/lib/audio/sounds-catalog";
@@ -510,7 +511,10 @@ export default function FocusRoomPage() {
               textMain
             )}
           >
-            {formatDurationSeconds(displaySeconds)}
+            <AnimatedNumericText
+              value={formatDurationSeconds(displaySeconds)}
+              direction={timer.mode === "stopwatch" ? "up" : "down"}
+            />
           </button>
         )}
 
