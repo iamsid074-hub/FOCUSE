@@ -7,12 +7,8 @@ import {
   ArrowRight,
   CheckCircle2,
   Circle,
-  Clock,
-  Flame,
   Play,
   Plus,
-  Sparkles,
-  Target,
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useTimer } from "@/components/providers/TimerProvider";
@@ -103,11 +99,6 @@ export default function HomePage() {
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             {getGreeting()}, {workspace.profile.fullName.split(" ")[0] || "Learner"}
           </h1>
-          <p className="mt-1.5 text-sm text-text-secondary">
-            {stats.todayMinutes > 0
-              ? `You have focused for ${formatMinutesReadable(stats.todayMinutes)} today (${stats.todayGoalPercent}% of your ${formatMinutesReadable(stats.todayGoalMinutes)} daily goal).`
-              : `Your daily goal is ${formatMinutesReadable(stats.todayGoalMinutes)}. Pick a task and begin a calm session.`}
-          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
@@ -127,10 +118,7 @@ export default function HomePage() {
       {/* Key Daily & Streak Metrics (4 clean metrics) */}
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Surface className="p-5">
-          <div className="flex items-center justify-between text-text-tertiary">
-            <span className="text-xs font-medium">Today&apos;s Focus</span>
-            <Clock className="h-4 w-4" />
-          </div>
+          <span className="text-xs font-medium text-text-tertiary">Today&apos;s Focus</span>
           <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
             {formatMinutesReadable(stats.todayMinutes)}
           </p>
@@ -148,10 +136,7 @@ export default function HomePage() {
         </Surface>
 
         <Surface className="p-5">
-          <div className="flex items-center justify-between text-text-tertiary">
-            <span className="text-xs font-medium">Current Streak</span>
-            <Flame className="h-4 w-4" />
-          </div>
+          <span className="text-xs font-medium text-text-tertiary">Current Streak</span>
           <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
             {stats.streaks.currentStreak}{" "}
             <span className="text-sm font-normal text-text-secondary">
@@ -164,10 +149,7 @@ export default function HomePage() {
         </Surface>
 
         <Surface className="p-5">
-          <div className="flex items-center justify-between text-text-tertiary">
-            <span className="text-xs font-medium">Completed Sessions</span>
-            <Target className="h-4 w-4" />
-          </div>
+          <span className="text-xs font-medium text-text-tertiary">Completed Sessions</span>
           <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
             {stats.totalAllTimeSessions}
           </p>
@@ -177,10 +159,7 @@ export default function HomePage() {
         </Surface>
 
         <Surface className="p-5">
-          <div className="flex items-center justify-between text-text-tertiary">
-            <span className="text-xs font-medium">This Week</span>
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <span className="text-xs font-medium text-text-tertiary">This Week</span>
           <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
             {formatMinutesReadable(stats.weeklyMinutes)}
           </p>
