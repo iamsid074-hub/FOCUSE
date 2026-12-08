@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
+  Home,
   Maximize2,
   Minimize2,
   Pause,
@@ -44,6 +46,7 @@ const TIMER_MODES: Array<{ id: TimerMode; label: string; hint: string }> = [
 const AUTO_HIDE_DELAY_MS = 4000;
 
 export default function FocusRoomPage() {
+  const router = useRouter();
   const { workspace, updateSettings } = useAppData();
   const {
     timer,
@@ -185,6 +188,20 @@ export default function FocusRoomPage() {
     }
   }, []);
 
+  const handleBackHome = useCallback(async () => {
+    setLandscapeMode(false);
+    try {
+      const orientation = screen.orientation as unknown as { unlock?: () => void };
+      orientation?.unlock?.();
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen/orientation cleanup errors
+    }
+    router.push("/");
+  }, [router]);
+
   const handleStart = useCallback(() => {
     clearAutoHide();
     setControlsRevealed(false);
@@ -262,7 +279,7 @@ export default function FocusRoomPage() {
           ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-4"
           : landscapeMode || isFullscreen
           ? "fixed inset-0 z-50 min-h-screen p-4 sm:p-8 md:p-10"
-          : "min-h-[calc(100vh-11rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3"
+          : "min-h-[calc(100dvh-7.5rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3"
       )}
     >
       <FocusEnvironmentBackdrop
@@ -398,6 +415,12 @@ export default function FocusRoomPage() {
                 label: isFullscreen ? "Exit Fullscreen" : "Fullscreen",
                 icon: isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />,
                 onClick: () => void toggleFullscreen(),
+              },
+              {
+                id: "home",
+                label: "Back to Home",
+                icon: <Home className="h-3.5 w-3.5" />,
+                onClick: () => void handleBackHome(),
               },
             ]}
           />

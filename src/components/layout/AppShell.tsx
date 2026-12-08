@@ -79,6 +79,7 @@ const MOBILE_PRIMARY_NAV: NavItem[] = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isFocusRoute = pathname === "/focus";
   const { workspace, user, newlyUnlockedBadgeIds, dismissUnlockedBadges } = useAppData();
   const { timer, displaySeconds } = useTimer();
   const { isAnyPlaying } = useSound();
@@ -223,7 +224,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0 pb-24 [@media(orientation:landscape)_and_(max-height:540px)]:pb-4 md:pb-0">
         {/* Top contextual bar (Mobile Header + Active Timer/Audio status) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-canvas/85 px-4 backdrop-blur-xl md:px-8 [@media(orientation:landscape)_and_(max-height:540px)]:h-11">
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-canvas/85 px-4 backdrop-blur-xl md:px-8 [@media(orientation:landscape)_and_(max-height:540px)]:h-11",
+            isFocusRoute && "hidden md:flex"
+          )}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <Link href="/" className="flex items-center gap-2 md:hidden shrink-0">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-solid text-accent-solid-fg text-xs font-bold">
@@ -273,7 +279,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-3">
+        <main
+          className={cn(
+            "mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 md:px-8 md:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-3",
+            isFocusRoute ? "py-3" : "py-5"
+          )}
+        >
           {children}
         </main>
       </div>
