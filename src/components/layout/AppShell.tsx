@@ -222,7 +222,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col min-w-0 pb-24 [@media(orientation:landscape)_and_(max-height:540px)]:pb-4 md:pb-0">
+      <div
+        className={cn(
+          "flex flex-1 flex-col min-w-0 md:pb-0",
+          isFocusRoute
+            ? "pb-0"
+            : "pb-24 [@media(orientation:landscape)_and_(max-height:540px)]:pb-4"
+        )}
+      >
         {/* Top contextual bar (Mobile Header + Active Timer/Audio status) */}
         <header
           className={cn(
@@ -289,38 +296,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Floating Apple-style Mobile Bottom Navigation Pill */}
-      <nav
-        className="apple-surface fixed bottom-3 inset-x-3 z-30 flex items-center justify-around rounded-full border border-border-strong bg-surface/90 px-2 py-1.5 backdrop-blur-xl md:hidden [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
-        aria-label="Mobile navigation"
-      >
-        {MOBILE_PRIMARY_NAV.map((item) => {
-          const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-medium transition-colors",
-                active
-                  ? "bg-elevated text-text-primary"
-                  : "text-text-tertiary hover:text-text-secondary"
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-        <button
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-medium text-text-tertiary hover:text-text-secondary"
+      {/* Floating Apple-style Mobile Bottom Navigation Pill (hidden on Focus Room) */}
+      {!isFocusRoute ? (
+        <nav
+          className="apple-surface fixed bottom-3 inset-x-3 z-30 flex items-center justify-around rounded-full border border-border-strong bg-surface/90 px-2 py-1.5 backdrop-blur-xl md:hidden [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
+          aria-label="Mobile navigation"
         >
-          <Menu className="h-4 w-4" />
-          <span>More</span>
-        </button>
-      </nav>
+          {MOBILE_PRIMARY_NAV.map((item) => {
+            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-medium transition-colors",
+                  active
+                    ? "bg-elevated text-text-primary"
+                    : "text-text-tertiary hover:text-text-secondary"
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-medium text-text-tertiary hover:text-text-secondary"
+          >
+            <Menu className="h-4 w-4" />
+            <span>More</span>
+          </button>
+        </nav>
+      ) : null}
 
       {/* Mobile Full Navigation Drawer */}
       {mobileMenuOpen ? (
