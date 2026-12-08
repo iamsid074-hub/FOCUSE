@@ -9,7 +9,8 @@ import { formatDurationSeconds } from "@/lib/format";
 
 export function SessionCompleteModal() {
   const { workspace } = useAppData();
-  const { pendingSummary, commitPendingSummary, discardPendingSummary } = useTimer();
+  const { pendingSummary, commitPendingSummary, closePendingSummary, discardPendingSummary } =
+    useTimer();
   const [rating, setRating] = useState<number>(4);
   const [notes, setNotes] = useState("");
 
@@ -17,6 +18,7 @@ export function SessionCompleteModal() {
 
   const task = workspace.tasks.find((t) => t.id === pendingSummary.taskId);
   const countsTowardAnalytics = pendingSummary.completionStatus === "completed";
+  const alreadySaved = Boolean(pendingSummary.savedSessionId);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,11 +30,11 @@ export function SessionCompleteModal() {
   return (
     <Modal
       open={Boolean(pendingSummary)}
-      onClose={discardPendingSummary}
+      onClose={alreadySaved ? closePendingSummary : discardPendingSummary}
       title={countsTowardAnalytics ? "Focus Session Completed" : "Session Ended Early"}
       subtitle={
         countsTowardAnalytics
-          ? "Genuine focus time will be added to your analytics and streak."
+          ? "Saved automatically to your history, analytics, and streak."
           : "Partial sessions are logged for your records without inflating analytics."
       }
     >

@@ -102,7 +102,8 @@ export default function FocusRoomPage() {
 
   const overlayOpen = soundDrawerOpen || envMenuOpen || quickCaptureOpen;
   const isRunning = timer.status === "running";
-  const controlsVisible = !isRunning || controlsRevealed || overlayOpen;
+  const autoHideEnabled = workspace.settings.deepFocusHideUi;
+  const controlsVisible = !isRunning || !autoHideEnabled || controlsRevealed || overlayOpen;
 
   const clearAutoHide = useCallback(() => {
     if (autoHideRef.current !== null) {

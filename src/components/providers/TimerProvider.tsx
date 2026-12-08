@@ -10,7 +10,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { soundEngine } from "@/lib/audio/sound-engine";
-import { DEFAULT_SETTINGS, createDefaultTimerState } from "@/lib/storage/defaults";
+import { createDefaultTimerState } from "@/lib/storage/defaults";
 import type {
   DistractionReason,
   FocusSession,
@@ -21,8 +21,10 @@ import type {
 import { useAppData } from "./AppDataProvider";
 
 const TIMER_STORAGE_KEY = "focus_os_timer_v1";
+const PENDING_SUMMARY_STORAGE_KEY = "focus_os_pending_summary_v1";
 
 export interface PendingSessionSummary {
+  savedSessionId?: string;
   sessionType: SessionType;
   mode: TimerMode;
   taskId: string | null;
@@ -56,6 +58,7 @@ interface TimerContextValue {
   recordDistractionInSession: (reason: DistractionReason, notes?: string) => void;
   switchToRecovery15Min: () => void;
   commitPendingSummary: (rating: number | null, notes: string) => FocusSession | null;
+  closePendingSummary: () => void;
   discardPendingSummary: () => void;
 }
 
@@ -91,7 +94,7 @@ function getPlannedSecondsForMode(
 }
 
 // External timer store backed by localStorage so SSR & hydration match 100%
-const SERVER_TIMER_SNAPSHOT: PersistedTimerState = createDefaultTimerState(DEFAULT_SETTINGS);
+const SERVER_TIMER_SNAPSHOT: PersistedTimerState = createDefaultTimerState();
 let cachedRawTimer: string | null = null;
 let cachedParsedTimer: PersistedTimerState = SERVER_TIMER_SNAPSHOT;
 const timerListeners = new Set<() => void>();
@@ -106,6 +109,57 @@ function subscribeTimerStore(callback: () => void) {
     timerListeners.delete(callback);
     window.removeEventListener("storage", onStorage);
   };
+}
+
+let cachedRawPending: string | null = null;
+let cachedParsedPending: PendingSessionSummary | null = null;
+const pendingListeners = new Set<() => void>();
+
+function subscribePendingStore(callback: () => void) {
+  pendingListeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PENDING_SUMMARY_STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    pendingListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getPendingSnapshot(): PendingSessionSummary | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_SUMMARY_STORAGE_KEY);
+    if (raw === cachedRawPending) return cachedParsedPending;
+    cachedRawPending = raw;
+    cachedParsedPending = raw ? (JSON.parse(raw) as PendingSessionSummary) : null;
+    return cachedParsedPending;
+  } catch {
+    return null;
+  }
+}
+
+function getServerPendingSnapshot(): PendingSessionSummary | null {
+  return null;
+}
+
+function writePendingSummary(next: PendingSessionSummary | null) {
+  try {
+    const serialized = next ? JSON.stringify(next) : null;
+    cachedRawPending = serialized;
+    cachedParsedPending = next;
+    if (typeof window !== "undefined") {
+      if (serialized === null) {
+        window.localStorage.removeItem(PENDING_SUMMARY_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(PENDING_SUMMARY_STORAGE_KEY, serialized);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  pendingListeners.forEach((l) => l());
 }
 
 function getTimerSnapshot(): PersistedTimerState {
@@ -143,7 +197,13 @@ function writeTimerSnapshot(updater: (prev: PersistedTimerState) => PersistedTim
 }
 
 export function TimerProvider({ children }: { children: React.ReactNode }) {
-  const { workspace, recordFocusSession, logDistraction } = useAppData();
+  const {
+    workspace,
+    recordFocusSession,
+    updateFocusSession,
+    deleteFocusSession,
+    logDistraction,
+  } = useAppData();
   const { settings, tasks } = workspace;
 
   const timer = useSyncExternalStore(
@@ -152,8 +212,13 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     getServerTimerSnapshot
   );
 
+  const pendingSummary = useSyncExternalStore(
+    subscribePendingStore,
+    getPendingSnapshot,
+    getServerPendingSnapshot
+  );
+
   const [nowMs, setNowMs] = useState<number>(0);
-  const [pendingSummary, setPendingSummary] = useState<PendingSessionSummary | null>(null);
   const [recoveryPromptOpen, setRecoveryPromptOpen] = useState(false);
 
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
@@ -289,7 +354,23 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       notifyCompletion(current.sessionType);
 
       if (current.sessionType === "focus") {
-        setPendingSummary({
+        // Persist completed focus session immediately so analytics/streaks never lose data
+        const saved = recordFocusSession({
+          taskId: current.taskId,
+          subject: linkedTask?.subject || "General",
+          sessionType: "focus",
+          mode: current.mode,
+          startTime: startIso,
+          endTime: endIso,
+          plannedDurationSec: current.plannedDurationSec,
+          actualDurationSec: current.plannedDurationSec,
+          completionStatus: "completed",
+          productivityRating: null,
+          distractionCount: current.distractionCountThisSession,
+          notes: "",
+        });
+        writePendingSummary({
+          savedSessionId: saved.id,
           sessionType: "focus",
           mode: current.mode,
           taskId: current.taskId,
@@ -536,22 +617,50 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     const linkedTask = tasks.find((t) => t.id === timer.taskId);
 
     if (timer.sessionType === "focus" && totalElapsed >= 60) {
-      setPendingSummary({
+      const completionStatus = timer.mode === "stopwatch" ? "completed" : "ended_early";
+      const startTime =
+        timer.sessionStartIso ?? new Date(now - totalElapsed * 1000).toISOString();
+      const endTime = new Date(now).toISOString();
+      const plannedDurationSec =
+        timer.mode === "stopwatch" ? totalElapsed : timer.plannedDurationSec;
+      const subject = linkedTask?.subject || "General";
+
+      let savedSessionId: string | undefined;
+      if (completionStatus === "completed") {
+        const saved = recordFocusSession({
+          taskId: timer.taskId,
+          subject,
+          sessionType: "focus",
+          mode: timer.mode,
+          startTime,
+          endTime,
+          plannedDurationSec,
+          actualDurationSec: totalElapsed,
+          completionStatus: "completed",
+          productivityRating: null,
+          distractionCount: timer.distractionCountThisSession,
+          notes: "",
+        });
+        savedSessionId = saved.id;
+      }
+
+      writePendingSummary({
+        savedSessionId,
         sessionType: "focus",
         mode: timer.mode,
         taskId: timer.taskId,
-        subject: linkedTask?.subject || "General",
-        startTime: timer.sessionStartIso ?? new Date(now - totalElapsed * 1000).toISOString(),
-        endTime: new Date(now).toISOString(),
-        plannedDurationSec: timer.mode === "stopwatch" ? totalElapsed : timer.plannedDurationSec,
+        subject,
+        startTime,
+        endTime,
+        plannedDurationSec,
         actualDurationSec: totalElapsed,
-        completionStatus: timer.mode === "stopwatch" ? "completed" : "ended_early",
+        completionStatus,
         distractionCount: timer.distractionCountThisSession,
       });
     }
 
     reset();
-  }, [timer, tasks, reset]);
+  }, [timer, tasks, recordFocusSession, reset]);
 
   const recordDistractionInSession = useCallback(
     (reason: DistractionReason, notes = "") => {
@@ -585,6 +694,16 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const commitPendingSummary = useCallback(
     (rating: number | null, notes: string) => {
       if (!pendingSummary) return null;
+      if (pendingSummary.savedSessionId) {
+        updateFocusSession(pendingSummary.savedSessionId, {
+          productivityRating: rating,
+          notes,
+        });
+        const existing =
+          workspace.sessions.find((s) => s.id === pendingSummary.savedSessionId) ?? null;
+        writePendingSummary(null);
+        return existing ? { ...existing, productivityRating: rating, notes } : null;
+      }
       const saved = recordFocusSession({
         taskId: pendingSummary.taskId,
         subject: pendingSummary.subject,
@@ -599,15 +718,22 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         distractionCount: pendingSummary.distractionCount,
         notes,
       });
-      setPendingSummary(null);
+      writePendingSummary(null);
       return saved;
     },
-    [pendingSummary, recordFocusSession]
+    [pendingSummary, recordFocusSession, updateFocusSession, workspace.sessions]
   );
 
-  const discardPendingSummary = useCallback(() => {
-    setPendingSummary(null);
+  const closePendingSummary = useCallback(() => {
+    writePendingSummary(null);
   }, []);
+
+  const discardPendingSummary = useCallback(() => {
+    if (pendingSummary?.savedSessionId) {
+      deleteFocusSession(pendingSummary.savedSessionId);
+    }
+    writePendingSummary(null);
+  }, [deleteFocusSession, pendingSummary]);
 
   return (
     <TimerContext.Provider
@@ -632,6 +758,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         recordDistractionInSession,
         switchToRecovery15Min,
         commitPendingSummary,
+        closePendingSummary,
         discardPendingSummary,
       }}
     >

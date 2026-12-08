@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { soundEngine } from "@/lib/audio/sound-engine";
 import { SOUND_CHANNELS } from "@/lib/audio/sounds-catalog";
 import type { SoundId, SoundPreset } from "@/lib/types";
@@ -34,13 +34,14 @@ const DEFAULT_VOLUMES: Record<SoundId, number> = SOUND_CHANNELS.reduce(
 export function SoundProvider({ children }: { children: React.ReactNode }) {
   const { workspace, updateSettings } = useAppData();
   const [activeSounds, setActiveSounds] = useState<Partial<Record<SoundId, boolean>>>({});
-  const [volumes, setVolumes] = useState<Record<SoundId, number>>(() => ({
-    ...DEFAULT_VOLUMES,
-    ...workspace.settings.soundVolumes,
-  }));
-  const [masterVolume, setMasterVolumeState] = useState<number>(
-    workspace.settings.soundMasterVolume ?? 0.7
+  const volumes = useMemo<Record<SoundId, number>>(
+    () => ({
+      ...DEFAULT_VOLUMES,
+      ...workspace.settings.soundVolumes,
+    }),
+    [workspace.settings.soundVolumes]
   );
+  const masterVolume = workspace.settings.soundMasterVolume ?? 0.7;
   const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
   const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
   const sleepEndMsRef = useRef<number | null>(null);
@@ -100,22 +101,17 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   const setSoundVolume = useCallback(
     (id: SoundId, volume: number) => {
       const clamped = Math.max(0, Math.min(1, volume));
-      setVolumes((prev) => {
-        const next = { ...prev, [id]: clamped };
-        updateSettings({ soundVolumes: next });
-        return next;
-      });
+      updateSettings({ soundVolumes: { ...volumes, [id]: clamped } });
       if (activeSounds[id]) {
         soundEngine.setChannelVolume(id, clamped);
       }
     },
-    [activeSounds, updateSettings]
+    [activeSounds, updateSettings, volumes]
   );
 
   const setMasterVolume = useCallback(
     (volume: number) => {
       const clamped = Math.max(0, Math.min(1, volume));
-      setMasterVolumeState(clamped);
       soundEngine.setMasterVolume(clamped);
       updateSettings({ soundMasterVolume: clamped });
     },
@@ -139,12 +135,12 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setVolumes(nextVolumes);
       setActiveSounds(nextActive);
-      setMasterVolume(preset.masterVolume ?? 0.7);
-      updateSettings({ soundVolumes: nextVolumes });
+      const nextMaster = Math.max(0, Math.min(1, preset.masterVolume ?? 0.7));
+      soundEngine.setMasterVolume(nextMaster);
+      updateSettings({ soundVolumes: nextVolumes, soundMasterVolume: nextMaster });
     },
-    [volumes, setMasterVolume, updateSettings]
+    [volumes, updateSettings]
   );
 
   const isAnyPlaying = Object.values(activeSounds).some(Boolean);

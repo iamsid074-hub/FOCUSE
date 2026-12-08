@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AppDataProvider } from "@/components/providers/AppDataProvider";
 import { SoundProvider } from "@/components/providers/SoundProvider";
 import { TimerProvider } from "@/components/providers/TimerProvider";
+import { AppLaunchSplash } from "@/components/layout/AppLaunchSplash";
 import { AppShell } from "@/components/layout/AppShell";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full bg-canvas text-text-primary">
+        <AppLaunchSplash />
         <PwaRegistrar />
         <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
           <ThemeProvider>

@@ -59,13 +59,13 @@ export function createEmptyWorkspace(id = "local", email = ""): WorkspaceSnapsho
   };
 }
 
-export function createDefaultTimerState(settings: UserSettings): PersistedTimerState {
+export function createDefaultTimerState(): PersistedTimerState {
   return {
     mode: "countdown",
     sessionType: "focus",
     status: "idle",
     taskId: null,
-    plannedDurationSec: (settings.defaultPomodoroMin || 30) * 60,
+    plannedDurationSec: 30 * 60,
     startedAtMs: null,
     accumulatedSec: 0,
     targetEndMs: null,

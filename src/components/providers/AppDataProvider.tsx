@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   calculateSessionXp,
@@ -63,6 +63,11 @@ interface AppDataContextValue {
   recordFocusSession: (
     session: Omit<FocusSession, "id" | "createdAt">
   ) => FocusSession;
+  updateFocusSession: (
+    id: string,
+    patch: Partial<Pick<FocusSession, "productivityRating" | "notes">>
+  ) => void;
+  deleteFocusSession: (id: string) => void;
   // Notes
   createNote: (input: {
     title: string;
@@ -112,12 +117,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const supabaseConfigured = isSupabaseConfigured();
 
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot>(() => createEmptyWorkspace("local"));
+  const workspaceRef = useRef(workspace);
   const [hydrated, setHydrated] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [newlyUnlockedBadgeIds, setNewlyUnlockedBadgeIds] = useState<string[]>([]);
 
   const scopeId = user?.id ?? "local";
+
+  useEffect(() => {
+    workspaceRef.current = workspace;
+  }, [workspace]);
 
   // Initial load & Supabase Auth listener
   useEffect(() => {
@@ -412,6 +422,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         createdAt: now,
       };
 
+      const prev = workspaceRef.current;
       const isGenuineFocus =
         newSession.sessionType === "focus" &&
         newSession.completionStatus === "completed" &&
@@ -421,57 +432,54 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         ? calculateSessionXp(newSession.actualDurationSec, newSession.distractionCount)
         : 0;
 
-      let newlyUnlockedList: { achievementId: string; unlockedAt: string }[] = [];
-      let nextXp = 0;
-      let nextLevel = 1;
+      const nextSessions = [newSession, ...prev.sessions];
+      const addedMins = isGenuineFocus ? Math.round(newSession.actualDurationSec / 60) : 0;
 
-      setWorkspace((prev) => {
-        const nextSessions = [newSession, ...prev.sessions];
-        const addedMins = isGenuineFocus ? Math.round(newSession.actualDurationSec / 60) : 0;
+      let updatedTaskForSync: Task | null = null;
+      const nextTasks =
+        newSession.taskId && addedMins > 0
+          ? prev.tasks.map((t) => {
+              if (t.id !== newSession.taskId) return t;
+              updatedTaskForSync = {
+                ...t,
+                actualMinutes: t.actualMinutes + addedMins,
+                status: t.status === "todo" ? ("in_progress" as const) : t.status,
+                updatedAt: now,
+              };
+              return updatedTaskForSync;
+            })
+          : prev.tasks;
 
-        const nextTasks =
-          newSession.taskId && addedMins > 0
-            ? prev.tasks.map((t) =>
-                t.id === newSession.taskId
-                  ? {
-                      ...t,
-                      actualMinutes: t.actualMinutes + addedMins,
-                      status: t.status === "todo" ? ("in_progress" as const) : t.status,
-                      updatedAt: now,
-                    }
-                  : t
-              )
-            : prev.tasks;
+      const { newlyUnlocked } = evaluateAchievements(
+        nextSessions,
+        prev.unlockedAchievements,
+        prev.settings.streakWeekendPause
+      );
 
-        const { newlyUnlocked } = evaluateAchievements(
-          nextSessions,
-          prev.unlockedAchievements,
-          prev.settings.streakWeekendPause
-        );
-        newlyUnlockedList = newlyUnlocked;
+      const badgeXp = newlyUnlocked.length * 50;
+      const nextXp = prev.profile.xp + earnedXp + badgeXp;
+      const nextLevel = computeLevelFromXp(nextXp).level;
 
-        const badgeXp = newlyUnlocked.length * 50;
-        nextXp = prev.profile.xp + earnedXp + badgeXp;
-        nextLevel = computeLevelFromXp(nextXp).level;
+      const nextSnapshot: WorkspaceSnapshot = {
+        ...prev,
+        sessions: nextSessions,
+        tasks: nextTasks,
+        unlockedAchievements: [...prev.unlockedAchievements, ...newlyUnlocked],
+        profile: {
+          ...prev.profile,
+          xp: nextXp,
+          level: nextLevel,
+          updatedAt: now,
+        },
+      };
 
-        return {
-          ...prev,
-          sessions: nextSessions,
-          tasks: nextTasks,
-          unlockedAchievements: [...prev.unlockedAchievements, ...newlyUnlocked],
-          profile: {
-            ...prev.profile,
-            xp: nextXp,
-            level: nextLevel,
-            updatedAt: now,
-          },
-        };
-      });
+      workspaceRef.current = nextSnapshot;
+      setWorkspace(nextSnapshot);
 
-      if (newlyUnlockedList.length > 0) {
-        setNewlyUnlockedBadgeIds((prev) => [
-          ...prev,
-          ...newlyUnlockedList.map((u) => u.achievementId),
+      if (newlyUnlocked.length > 0) {
+        setNewlyUnlockedBadgeIds((badgeIds) => [
+          ...badgeIds,
+          ...newlyUnlocked.map((u) => u.achievementId),
         ]);
       }
 
@@ -494,16 +502,29 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           notes: newSession.notes,
         });
 
-        if (isGenuineFocus) {
+        if (updatedTaskForSync) {
+          const syncedTask: Task = updatedTaskForSync;
+          void supabase
+            ?.from("tasks")
+            .update({
+              actual_minutes: syncedTask.actualMinutes,
+              status: syncedTask.status,
+              updated_at: now,
+            })
+            .eq("id", syncedTask.id)
+            .eq("user_id", user.id);
+        }
+
+        if (isGenuineFocus || badgeXp > 0) {
           void supabase
             ?.from("profiles")
             .update({ xp: nextXp, level: nextLevel, updated_at: now })
             .eq("id", user.id);
         }
 
-        if (newlyUnlockedList.length > 0) {
+        if (newlyUnlocked.length > 0) {
           void supabase?.from("user_achievements").insert(
-            newlyUnlockedList.map((u) => ({
+            newlyUnlocked.map((u) => ({
               user_id: user.id,
               achievement_id: u.achievementId,
               unlocked_at: u.unlockedAt,
@@ -513,6 +534,98 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
 
       return newSession;
+    },
+    [user]
+  );
+
+  const updateFocusSession: AppDataContextValue["updateFocusSession"] = useCallback(
+    (id, patch) => {
+      setWorkspace((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+      }));
+
+      if (user) {
+        const supabase = createSupabaseBrowserClient();
+        const dbPatch: Record<string, unknown> = {};
+        if (patch.productivityRating !== undefined)
+          dbPatch.productivity_rating = patch.productivityRating;
+        if (patch.notes !== undefined) dbPatch.notes = patch.notes;
+        if (Object.keys(dbPatch).length > 0) {
+          void supabase?.from("focus_sessions").update(dbPatch).eq("id", id).eq("user_id", user.id);
+        }
+      }
+    },
+    [user]
+  );
+
+  const deleteFocusSession: AppDataContextValue["deleteFocusSession"] = useCallback(
+    (id) => {
+      const now = new Date().toISOString();
+      const prev = workspaceRef.current;
+      const target = prev.sessions.find((s) => s.id === id);
+      if (!target) return;
+
+      const wasGenuineFocus =
+        target.sessionType === "focus" &&
+        target.completionStatus === "completed" &&
+        target.actualDurationSec >= 60;
+
+      const lostXp = wasGenuineFocus
+        ? calculateSessionXp(target.actualDurationSec, target.distractionCount)
+        : 0;
+      const lostMins = wasGenuineFocus ? Math.round(target.actualDurationSec / 60) : 0;
+
+      let revertedTask: Task | null = null;
+      const nextTasks =
+        target.taskId && lostMins > 0
+          ? prev.tasks.map((t) => {
+              if (t.id !== target.taskId) return t;
+              revertedTask = {
+                ...t,
+                actualMinutes: Math.max(0, t.actualMinutes - lostMins),
+                updatedAt: now,
+              };
+              return revertedTask;
+            })
+          : prev.tasks;
+
+      const nextXp = Math.max(0, prev.profile.xp - lostXp);
+      const nextLevel = computeLevelFromXp(nextXp).level;
+
+      const nextSnapshot: WorkspaceSnapshot = {
+        ...prev,
+        sessions: prev.sessions.filter((s) => s.id !== id),
+        tasks: nextTasks,
+        profile: {
+          ...prev.profile,
+          xp: nextXp,
+          level: nextLevel,
+          updatedAt: now,
+        },
+      };
+
+      workspaceRef.current = nextSnapshot;
+      setWorkspace(nextSnapshot);
+
+      if (user) {
+        const supabase = createSupabaseBrowserClient();
+        void supabase?.from("focus_sessions").delete().eq("id", id).eq("user_id", user.id);
+        if (revertedTask) {
+          const syncedTask: Task = revertedTask;
+          void supabase
+            ?.from("tasks")
+            .update({ actual_minutes: syncedTask.actualMinutes, updated_at: now })
+            .eq("id", syncedTask.id)
+            .eq("user_id", user.id);
+        }
+        if (lostXp > 0) {
+          void supabase
+            ?.from("profiles")
+            .update({ xp: nextXp, level: nextLevel, updated_at: now })
+            .eq("id", user.id);
+        }
+      }
     },
     [user]
   );
@@ -813,6 +926,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         deleteTask,
         toggleTaskComplete,
         recordFocusSession,
+        updateFocusSession,
+        deleteFocusSession,
         createNote,
         updateNote,
         deleteNote,

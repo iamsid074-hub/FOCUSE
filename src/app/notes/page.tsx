@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -47,6 +47,34 @@ function NoteEditor({
   const [taskId, setTaskId] = useState<string>(note.taskId ?? "");
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
   const debounceRef = useRef<number | null>(null);
+  const pendingDraftRef = useRef<{
+    title: string;
+    content: string;
+    tagsRaw: string;
+    taskId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) {
+        window.clearTimeout(debounceRef.current);
+      }
+      const pending = pendingDraftRef.current;
+      if (pending) {
+        pendingDraftRef.current = null;
+        const parsedTags = pending.tagsRaw
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+        onUpdate(note.id, {
+          title: pending.title.trim() || "Untitled Note",
+          content: pending.content,
+          tags: parsedTags,
+          taskId: pending.taskId || null,
+        });
+      }
+    };
+  }, [note.id, onUpdate]);
 
   const scheduleAutosave = (next: {
     title: string;
@@ -54,9 +82,11 @@ function NoteEditor({
     tagsRaw: string;
     taskId: string;
   }) => {
+    pendingDraftRef.current = next;
     setSaveState("saving");
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
+      pendingDraftRef.current = null;
       const parsedTags = next.tagsRaw
         .split(",")
         .map((t) => t.trim())

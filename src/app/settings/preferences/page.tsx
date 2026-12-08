@@ -89,7 +89,12 @@ export default function PreferencesSettingsPage() {
               min={5}
               max={120}
               value={s.defaultPomodoroMin}
-              onChange={(e) => updateSettings({ defaultPomodoroMin: Number(e.target.value) })}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (e.target.value !== "" && Number.isFinite(n)) {
+                  updateSettings({ defaultPomodoroMin: Math.max(5, Math.min(120, Math.round(n))) });
+                }
+              }}
               className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-sm text-text-primary"
             />
           </div>
@@ -100,7 +105,12 @@ export default function PreferencesSettingsPage() {
               min={1}
               max={30}
               value={s.shortBreakMin}
-              onChange={(e) => updateSettings({ shortBreakMin: Number(e.target.value) })}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (e.target.value !== "" && Number.isFinite(n)) {
+                  updateSettings({ shortBreakMin: Math.max(1, Math.min(30, Math.round(n))) });
+                }
+              }}
               className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-sm text-text-primary"
             />
           </div>
@@ -111,7 +121,12 @@ export default function PreferencesSettingsPage() {
               min={5}
               max={60}
               value={s.longBreakMin}
-              onChange={(e) => updateSettings({ longBreakMin: Number(e.target.value) })}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (e.target.value !== "" && Number.isFinite(n)) {
+                  updateSettings({ longBreakMin: Math.max(5, Math.min(60, Math.round(n))) });
+                }
+              }}
               className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-sm text-text-primary"
             />
           </div>
@@ -122,9 +137,12 @@ export default function PreferencesSettingsPage() {
               min={2}
               max={8}
               value={s.sessionsBeforeLongBreak}
-              onChange={(e) =>
-                updateSettings({ sessionsBeforeLongBreak: Number(e.target.value) })
-              }
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (e.target.value !== "" && Number.isFinite(n)) {
+                  updateSettings({ sessionsBeforeLongBreak: Math.max(2, Math.min(8, Math.round(n))) });
+                }
+              }}
               className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-3.5 py-2.5 text-sm text-text-primary"
             />
           </div>
@@ -156,7 +174,7 @@ export default function PreferencesSettingsPage() {
             />
           </label>
           <label className="flex items-center justify-between text-xs cursor-pointer">
-            <span>Hide secondary controls automatically in Deep Focus Mode</span>
+            <span>Auto-hide Focus Room controls when timer runs</span>
             <input
               type="checkbox"
               checked={s.deepFocusHideUi}
@@ -204,7 +222,12 @@ export default function PreferencesSettingsPage() {
               max={720}
               step={15}
               value={s.dailyGoalMinutes}
-              onChange={(e) => updateSettings({ dailyGoalMinutes: Number(e.target.value) })}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (e.target.value !== "" && Number.isFinite(n)) {
+                  updateSettings({ dailyGoalMinutes: Math.max(15, Math.min(720, Math.round(n))) });
+                }
+              }}
               className="mt-1.5 w-full rounded-xl border border-border-subtle bg-elevated px-3 py-2 text-sm text-text-primary"
             />
           </div>
@@ -216,7 +239,12 @@ export default function PreferencesSettingsPage() {
               max={4200}
               step={30}
               value={s.weeklyGoalMinutes}
-              onChange={(e) => updateSettings({ weeklyGoalMinutes: Number(e.target.value) })}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (e.target.value !== "" && Number.isFinite(n)) {
+                  updateSettings({ weeklyGoalMinutes: Math.max(60, Math.min(4200, Math.round(n))) });
+                }
+              }}
               className="mt-1.5 w-full rounded-xl border border-border-subtle bg-elevated px-3 py-2 text-sm text-text-primary"
             />
           </div>
