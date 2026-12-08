@@ -180,6 +180,7 @@ export interface PersistedTimerState {
   sessionStartIso: string | null;
   customFocusMinutes: number;
   customBreakMinutes: number;
+  customFocusSeconds?: number;
 }
 
 export interface WorkspaceSnapshot {

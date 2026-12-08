@@ -44,6 +44,7 @@ interface TimerContextValue {
   recoveryPromptOpen: boolean;
   setRecoveryPromptOpen: (open: boolean) => void;
   setMode: (mode: TimerMode, customFocusMin?: number, customBreakMin?: number) => void;
+  setCustomDurationSeconds: (totalSeconds: number) => void;
   setTaskId: (taskId: string | null) => void;
   start: () => void;
   pause: () => void;
@@ -65,7 +66,8 @@ function getPlannedSecondsForMode(
   sessionType: SessionType,
   settings: ReturnType<typeof useAppData>["workspace"]["settings"],
   customFocusMin: number,
-  customBreakMin: number
+  customBreakMin: number,
+  customFocusSec?: number
 ): number {
   if (mode === "stopwatch") return 0;
   if (sessionType === "short_break") {
@@ -84,7 +86,7 @@ function getPlannedSecondsForMode(
     case "countdown":
       return 30 * 60;
     case "custom":
-      return customFocusMin * 60;
+      return customFocusSec && customFocusSec > 0 ? customFocusSec : customFocusMin * 60;
   }
 }
 
@@ -234,7 +236,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         nextType,
         settings,
         prev.customFocusMinutes,
-        prev.customBreakMinutes
+        prev.customBreakMinutes,
+        prev.customFocusSeconds
       );
       const now = Date.now();
 
@@ -372,7 +375,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       writeTimerSnapshot((prev) => {
         const cf = customFocusMin ?? prev.customFocusMinutes;
         const cb = customBreakMin ?? prev.customBreakMinutes;
-        const planned = getPlannedSecondsForMode(mode, "focus", settings, cf, cb);
+        const customSec =
+          customFocusMin !== undefined ? customFocusMin * 60 : prev.customFocusSeconds;
+        const planned = getPlannedSecondsForMode(mode, "focus", settings, cf, cb, customSec);
         return {
           ...prev,
           mode,
@@ -387,11 +392,31 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           sessionStartIso: null,
           customFocusMinutes: cf,
           customBreakMinutes: cb,
+          customFocusSeconds: customSec,
         };
       });
     },
     [settings]
   );
+
+  const setCustomDurationSeconds = useCallback((totalSeconds: number) => {
+    const safeSec = Math.max(1, Math.min(24 * 3600 - 1, Math.round(totalSeconds)));
+    writeTimerSnapshot((prev) => ({
+      ...prev,
+      mode: "custom",
+      sessionType: "focus",
+      status: "idle",
+      plannedDurationSec: safeSec,
+      startedAtMs: null,
+      accumulatedSec: 0,
+      targetEndMs: null,
+      pauseCountThisSession: 0,
+      distractionCountThisSession: 0,
+      sessionStartIso: null,
+      customFocusMinutes: Math.max(1, Math.round(safeSec / 60)),
+      customFocusSeconds: safeSec,
+    }));
+  }, []);
 
   const setTaskId = useCallback((taskId: string | null) => {
     writeTimerSnapshot((prev) => ({ ...prev, taskId }));
@@ -409,7 +434,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
               prev.sessionType,
               settings,
               prev.customFocusMinutes,
-              prev.customBreakMinutes
+              prev.customBreakMinutes,
+              prev.customFocusSeconds
             );
       return {
         ...prev,
@@ -464,7 +490,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         prev.sessionType,
         settings,
         prev.customFocusMinutes,
-        prev.customBreakMinutes
+        prev.customBreakMinutes,
+        prev.customFocusSeconds
       );
       return {
         ...prev,
@@ -591,6 +618,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         recoveryPromptOpen,
         setRecoveryPromptOpen,
         setMode,
+        setCustomDurationSeconds,
         setTaskId,
         start,
         pause,

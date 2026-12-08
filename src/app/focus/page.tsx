@@ -50,6 +50,7 @@ export default function FocusRoomPage() {
     displaySeconds,
     progressRatio,
     setMode,
+    setCustomDurationSeconds,
     start,
     pause,
     resume,
@@ -62,6 +63,9 @@ export default function FocusRoomPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const autoHideRef = useRef<number | null>(null);
   const exitTimeoutRef = useRef<number | null>(null);
+  const hoursInputRef = useRef<HTMLInputElement>(null);
+  const minutesInputRef = useRef<HTMLInputElement>(null);
+  const secondsInputRef = useRef<HTMLInputElement>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const [landscapeMode, setLandscapeMode] = useState(false);
@@ -72,11 +76,11 @@ export default function FocusRoomPage() {
   const [now, setNow] = useState<Date | null>(null);
   const [soundDrawerOpen, setSoundDrawerOpen] = useState(false);
   const [envMenuOpen, setEnvMenuOpen] = useState(false);
-  const [editingMinutes, setEditingMinutes] = useState(false);
+  const [editingDuration, setEditingDuration] = useState(false);
+  const [hoursDraft, setHoursDraft] = useState("00");
   const [minutesDraft, setMinutesDraft] = useState("30");
+  const [secondsDraft, setSecondsDraft] = useState("00");
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
-
-  const [customFocusInput, setCustomFocusInput] = useState(timer.customFocusMinutes);
 
   const envId: FocusEnvironmentId = workspace.settings.defaultEnvironment ?? "minimal-black";
   const envMeta = FOCUS_ENVIRONMENTS.find((e) => e.id === envId) ?? FOCUS_ENVIRONMENTS[0];
@@ -224,12 +228,50 @@ export default function FocusRoomPage() {
     };
   }, [router]);
 
+  const commitInlineDuration = useCallback(() => {
+    const h = Math.max(0, Math.min(23, Number(hoursDraft) || 0));
+    const m = Math.max(0, Math.min(59, Number(minutesDraft) || 0));
+    const s = Math.max(0, Math.min(59, Number(secondsDraft) || 0));
+    const totalSec = h * 3600 + m * 60 + s;
+    if (totalSec > 0) {
+      setCustomDurationSeconds(totalSec);
+    }
+    setEditingDuration(false);
+  }, [hoursDraft, minutesDraft, secondsDraft, setCustomDurationSeconds]);
+
+  const openDurationEditor = useCallback(
+    (focusField: "hours" | "minutes" | "seconds" = "minutes") => {
+      const safe = Math.max(0, Math.floor(displaySeconds));
+      const h = Math.floor(safe / 3600);
+      const m = Math.floor((safe % 3600) / 60);
+      const s = safe % 60;
+      setHoursDraft(String(h).padStart(2, "0"));
+      setMinutesDraft(String(m).padStart(2, "0"));
+      setSecondsDraft(String(s).padStart(2, "0"));
+      setEditingDuration(true);
+      window.requestAnimationFrame(() => {
+        const target =
+          focusField === "hours"
+            ? hoursInputRef.current
+            : focusField === "seconds"
+            ? secondsInputRef.current
+            : minutesInputRef.current;
+        target?.focus();
+        target?.select();
+      });
+    },
+    [displaySeconds]
+  );
+
   const handleStart = useCallback(() => {
+    if (editingDuration) {
+      commitInlineDuration();
+    }
     clearAutoHide();
     setControlsRevealed(false);
     setEnvMenuOpen(false);
     start();
-  }, [clearAutoHide, start]);
+  }, [clearAutoHide, commitInlineDuration, editingDuration, start]);
 
   const handleResume = useCallback(() => {
     clearAutoHide();
@@ -237,13 +279,6 @@ export default function FocusRoomPage() {
     setEnvMenuOpen(false);
     resume();
   }, [clearAutoHide, resume]);
-
-  const commitInlineMinutes = useCallback(() => {
-    const parsed = Math.max(1, Math.min(240, Number(minutesDraft) || customFocusInput));
-    setCustomFocusInput(parsed);
-    setMode("custom", parsed, timer.customBreakMinutes);
-    setEditingMinutes(false);
-  }, [minutesDraft, customFocusInput, setMode, timer.customBreakMinutes]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -571,10 +606,11 @@ export default function FocusRoomPage() {
                 <button
                   key={m.id}
                   onClick={() => {
-                    setEditingMinutes(false);
                     if (m.id === "custom") {
-                      setMode("custom", customFocusInput, timer.customBreakMinutes);
+                      setMode("custom");
+                      openDurationEditor("minutes");
                     } else {
+                      setEditingDuration(false);
                       setMode(m.id);
                     }
                   }}
@@ -595,74 +631,180 @@ export default function FocusRoomPage() {
         ) : null}
 
         {/* Large Apple-style Bold Precision Countdown / Stopwatch */}
-        {editingMinutes && timer.status === "idle" && timer.mode !== "stopwatch" ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              commitInlineMinutes();
-            }}
-            className="flex items-baseline justify-center gap-2"
-          >
-            <input
-              type="number"
-              min={1}
-              max={240}
-              autoFocus
-              value={minutesDraft}
-              onChange={(e) => setMinutesDraft(e.target.value)}
-              onBlur={commitInlineMinutes}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setEditingMinutes(false);
+        {(() => {
+          const isHourLayout = editingDuration || displaySeconds >= 3600;
+          const timerTypographyClass = cn(
+            "font-sans leading-none font-bold tracking-[-0.04em] tabular-nums select-none",
+            isHourLayout
+              ? "text-[clamp(3.15rem,14.5vw,4.5rem)] sm:text-[clamp(4.5rem,9vw,6.75rem)] md:text-[7.5rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(3.25rem,22dvh,7rem)]"
+              : "text-[4.5rem] sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4.75rem,30dvh,9.5rem)]",
+            landscapeMode &&
+              (isHourLayout
+                ? "text-[clamp(3.5rem,22vmin,9.5rem)] sm:text-[clamp(4.5rem,23vmin,10.5rem)]"
+                : "text-[clamp(5.25rem,31vmin,12rem)] sm:text-[clamp(6rem,30vmin,12rem)]"),
+            textMain
+          );
+
+          if (editingDuration && timer.status === "idle" && timer.mode !== "stopwatch") {
+            const segments = [
+              {
+                id: "hours" as const,
+                label: "hr",
+                ariaLabel: "Hours",
+                value: hoursDraft,
+                max: 23,
+                ref: hoursInputRef,
+                nextRef: minutesInputRef,
+                prevRef: null,
+                setValue: setHoursDraft,
+              },
+              {
+                id: "minutes" as const,
+                label: "min",
+                ariaLabel: "Minutes",
+                value: minutesDraft,
+                max: 59,
+                ref: minutesInputRef,
+                nextRef: secondsInputRef,
+                prevRef: hoursInputRef,
+                setValue: setMinutesDraft,
+              },
+              {
+                id: "seconds" as const,
+                label: "sec",
+                ariaLabel: "Seconds",
+                value: secondsDraft,
+                max: 59,
+                ref: secondsInputRef,
+                nextRef: null,
+                prevRef: minutesInputRef,
+                setValue: setSecondsDraft,
+              },
+            ];
+
+            return (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  commitInlineDuration();
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    commitInlineDuration();
+                  }
+                }}
+                className="inline-flex items-start justify-center"
+              >
+                {segments.map((seg, idx) => (
+                  <React.Fragment key={seg.id}>
+                    {idx > 0 ? (
+                      <span className={cn(timerTypographyClass, "px-[0.02em] opacity-85")}>:</span>
+                    ) : null}
+                    <div className="flex flex-col items-center">
+                      <input
+                        ref={seg.ref}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={2}
+                        value={seg.value}
+                        aria-label={seg.ariaLabel}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                          if (digits === "") {
+                            seg.setValue("");
+                            return;
+                          }
+                          const num = Math.min(seg.max, Number(digits));
+                          const formatted = digits.length === 2 ? String(num).padStart(2, "0") : digits;
+                          seg.setValue(formatted);
+                          if (digits.length >= 2 && seg.nextRef?.current) {
+                            seg.nextRef.current.focus();
+                            seg.nextRef.current.select();
+                          }
+                        }}
+                        onBlur={() => {
+                          const num = Math.max(0, Math.min(seg.max, Number(seg.value) || 0));
+                          seg.setValue(String(num).padStart(2, "0"));
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            commitInlineDuration();
+                          } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            setEditingDuration(false);
+                          } else if (
+                            (e.key === ":" || e.key === "ArrowRight") &&
+                            seg.nextRef?.current &&
+                            (e.key === ":" ||
+                              e.currentTarget.selectionStart === e.currentTarget.value.length)
+                          ) {
+                            e.preventDefault();
+                            seg.nextRef.current.focus();
+                            seg.nextRef.current.select();
+                          } else if (
+                            (e.key === "ArrowLeft" || (e.key === "Backspace" && seg.value === "")) &&
+                            seg.prevRef?.current &&
+                            (e.key === "Backspace" || e.currentTarget.selectionStart === 0)
+                          ) {
+                            e.preventDefault();
+                            seg.prevRef.current.focus();
+                            seg.prevRef.current.select();
+                          }
+                        }}
+                        className={cn(
+                          timerTypographyClass,
+                          "w-[2.15ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none",
+                          isLightEnv ? "focus:bg-black/10" : "focus:bg-white/10"
+                        )}
+                      />
+                      <span className={cn("mt-1 text-[10px] font-medium uppercase tracking-widest opacity-45", textSub)}>
+                        {seg.label}
+                      </span>
+                    </div>
+                  </React.Fragment>
+                ))}
+              </form>
+            );
+          }
+
+          return (
+            <button
+              type="button"
+              disabled={timer.status === "paused" && timer.mode === "stopwatch"}
+              onClick={() => {
+                if (isRunning) {
+                  revealControlsTemporarily();
+                  return;
+                }
+                if (timer.status === "idle" && timer.mode !== "stopwatch") {
+                  openDurationEditor(displaySeconds >= 3600 ? "hours" : "minutes");
                 }
               }}
-              aria-label="Edit focus minutes"
+              title={
+                isRunning
+                  ? "Tap to show controls"
+                  : timer.status === "idle" && timer.mode !== "stopwatch"
+                  ? "Tap to edit hours, minutes & seconds"
+                  : undefined
+              }
               className={cn(
-                "w-44 sm:w-56 bg-transparent text-center font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4.75rem,30dvh,9.5rem)] border-b-2 focus:outline-none",
-                landscapeMode && "text-[clamp(5.25rem,31vmin,12rem)] sm:text-[clamp(6rem,30vmin,12rem)]",
-                isLightEnv ? "border-black/25" : "border-white/30",
-                textMain
+                timerTypographyClass,
+                "transition-opacity",
+                isRunning || (timer.status === "idle" && timer.mode !== "stopwatch")
+                  ? "cursor-pointer hover:opacity-90"
+                  : "cursor-default"
               )}
-            />
-            <span className={cn("text-lg font-medium", textSub)}>min</span>
-          </form>
-        ) : (
-          <button
-            type="button"
-            disabled={timer.status === "paused" && timer.mode === "stopwatch"}
-            onClick={() => {
-              if (isRunning) {
-                revealControlsTemporarily();
-                return;
-              }
-              if (timer.status === "idle" && timer.mode !== "stopwatch") {
-                const currentMins = Math.max(1, Math.round(displaySeconds / 60));
-                setMinutesDraft(String(currentMins));
-                setEditingMinutes(true);
-              }
-            }}
-            title={
-              isRunning
-                ? "Tap to show controls"
-                : timer.status === "idle" && timer.mode !== "stopwatch"
-                ? "Click to edit minutes inline"
-                : undefined
-            }
-            className={cn(
-              "font-sans text-[4.5rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4.75rem,30dvh,9.5rem)] transition-opacity select-none",
-              landscapeMode && "text-[clamp(5.25rem,31vmin,12rem)] sm:text-[clamp(6rem,30vmin,12rem)]",
-              isRunning || (timer.status === "idle" && timer.mode !== "stopwatch")
-                ? "cursor-pointer hover:opacity-90"
-                : "cursor-default",
-              textMain
-            )}
-          >
-            <AnimatedNumericText
-              value={formatDurationSeconds(displaySeconds)}
-              direction={timer.mode === "stopwatch" ? "up" : "down"}
-            />
-          </button>
-        )}
+            >
+              <AnimatedNumericText
+                value={formatDurationSeconds(displaySeconds)}
+                direction={timer.mode === "stopwatch" ? "up" : "down"}
+              />
+            </button>
+          );
+        })()}
 
         {/* Minimal Session Progress Bar (2s fade-out on start, smooth glide-in on tap) */}
         {timer.mode !== "stopwatch" ? (
