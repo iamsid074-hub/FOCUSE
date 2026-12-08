@@ -66,6 +66,16 @@ export default function FocusRoomPage() {
   const hoursInputRef = useRef<HTMLInputElement>(null);
   const minutesInputRef = useRef<HTMLInputElement>(null);
   const secondsInputRef = useRef<HTMLInputElement>(null);
+  const draftsRef = useRef<{ hours: string; minutes: string; seconds: string }>({
+    hours: "00",
+    minutes: "30",
+    seconds: "00",
+  });
+  const focusedPrevRef = useRef<{
+    id: "hours" | "minutes" | "seconds";
+    prev: string;
+    edited: boolean;
+  } | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const [landscapeMode, setLandscapeMode] = useState(false);
@@ -80,6 +90,10 @@ export default function FocusRoomPage() {
   const [hoursDraft, setHoursDraft] = useState("00");
   const [minutesDraft, setMinutesDraft] = useState("30");
   const [secondsDraft, setSecondsDraft] = useState("00");
+  const [activeSegmentPlaceholder, setActiveSegmentPlaceholder] = useState<{
+    id: "hours" | "minutes" | "seconds";
+    value: string;
+  } | null>(null);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
 
   const envId: FocusEnvironmentId = workspace.settings.defaultEnvironment ?? "minimal-black";
@@ -228,26 +242,49 @@ export default function FocusRoomPage() {
     };
   }, [router]);
 
+  const setSegmentDraft = useCallback(
+    (id: "hours" | "minutes" | "seconds", val: string) => {
+      draftsRef.current[id] = val;
+      if (id === "hours") setHoursDraft(val);
+      else if (id === "minutes") setMinutesDraft(val);
+      else setSecondsDraft(val);
+    },
+    []
+  );
+
+  const resolveSegmentNumber = useCallback((id: "hours" | "minutes" | "seconds", max: number) => {
+    const raw =
+      draftsRef.current[id] === "" &&
+      focusedPrevRef.current?.id === id &&
+      !focusedPrevRef.current.edited
+        ? focusedPrevRef.current.prev
+        : draftsRef.current[id];
+    return Math.max(0, Math.min(max, Number(raw) || 0));
+  }, []);
+
   const commitInlineDuration = useCallback(() => {
-    const h = Math.max(0, Math.min(23, Number(hoursDraft) || 0));
-    const m = Math.max(0, Math.min(59, Number(minutesDraft) || 0));
-    const s = Math.max(0, Math.min(59, Number(secondsDraft) || 0));
+    const h = resolveSegmentNumber("hours", 23);
+    const m = resolveSegmentNumber("minutes", 59);
+    const s = resolveSegmentNumber("seconds", 59);
+    focusedPrevRef.current = null;
+    setActiveSegmentPlaceholder(null);
     const totalSec = h * 3600 + m * 60 + s;
     if (totalSec > 0) {
       setCustomDurationSeconds(totalSec);
     }
     setEditingDuration(false);
-  }, [hoursDraft, minutesDraft, secondsDraft, setCustomDurationSeconds]);
+  }, [resolveSegmentNumber, setCustomDurationSeconds]);
 
   const openDurationEditor = useCallback(
     (focusField: "hours" | "minutes" | "seconds" = "minutes") => {
       const safe = Math.max(0, Math.floor(displaySeconds));
-      const h = Math.floor(safe / 3600);
-      const m = Math.floor((safe % 3600) / 60);
-      const s = safe % 60;
-      setHoursDraft(String(h).padStart(2, "0"));
-      setMinutesDraft(String(m).padStart(2, "0"));
-      setSecondsDraft(String(s).padStart(2, "0"));
+      const h = String(Math.floor(safe / 3600)).padStart(2, "0");
+      const m = String(Math.floor((safe % 3600) / 60)).padStart(2, "0");
+      const s = String(safe % 60).padStart(2, "0");
+      focusedPrevRef.current = null;
+      setSegmentDraft("hours", h);
+      setSegmentDraft("minutes", m);
+      setSegmentDraft("seconds", s);
       setEditingDuration(true);
       window.requestAnimationFrame(() => {
         const target =
@@ -257,10 +294,9 @@ export default function FocusRoomPage() {
             ? secondsInputRef.current
             : minutesInputRef.current;
         target?.focus();
-        target?.select();
       });
     },
-    [displaySeconds]
+    [displaySeconds, setSegmentDraft]
   );
 
   const handleStart = useCallback(() => {
@@ -656,7 +692,6 @@ export default function FocusRoomPage() {
                 ref: hoursInputRef,
                 nextRef: minutesInputRef,
                 prevRef: null,
-                setValue: setHoursDraft,
               },
               {
                 id: "minutes" as const,
@@ -667,7 +702,6 @@ export default function FocusRoomPage() {
                 ref: minutesInputRef,
                 nextRef: secondsInputRef,
                 prevRef: hoursInputRef,
-                setValue: setMinutesDraft,
               },
               {
                 id: "seconds" as const,
@@ -678,7 +712,6 @@ export default function FocusRoomPage() {
                 ref: secondsInputRef,
                 nextRef: null,
                 prevRef: minutesInputRef,
-                setValue: setSecondsDraft,
               },
             ];
 
@@ -706,27 +739,44 @@ export default function FocusRoomPage() {
                         type="text"
                         inputMode="numeric"
                         pattern="[0-9]*"
-                        maxLength={2}
                         value={seg.value}
+                        placeholder={
+                          activeSegmentPlaceholder?.id === seg.id
+                            ? activeSegmentPlaceholder.value
+                            : "00"
+                        }
                         aria-label={seg.ariaLabel}
-                        onFocus={(e) => e.currentTarget.select()}
+                        onFocus={() => {
+                          const prev = draftsRef.current[seg.id] || "00";
+                          focusedPrevRef.current = {
+                            id: seg.id,
+                            prev,
+                            edited: false,
+                          };
+                          setActiveSegmentPlaceholder({ id: seg.id, value: prev });
+                          setSegmentDraft(seg.id, "");
+                        }}
                         onChange={(e) => {
-                          const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                          if (focusedPrevRef.current?.id === seg.id) {
+                            focusedPrevRef.current.edited = true;
+                          }
+                          setActiveSegmentPlaceholder(null);
+                          const digits = e.target.value.replace(/\D/g, "").slice(-2);
                           if (digits === "") {
-                            seg.setValue("");
+                            setSegmentDraft(seg.id, "");
                             return;
                           }
-                          const num = Math.min(seg.max, Number(digits));
-                          const formatted = digits.length === 2 ? String(num).padStart(2, "0") : digits;
-                          seg.setValue(formatted);
-                          if (digits.length >= 2 && seg.nextRef?.current) {
-                            seg.nextRef.current.focus();
-                            seg.nextRef.current.select();
+                          if (digits.length === 2) {
+                            const num = Math.min(seg.max, Number(digits));
+                            setSegmentDraft(seg.id, String(num).padStart(2, "0"));
+                          } else {
+                            setSegmentDraft(seg.id, digits);
                           }
                         }}
                         onBlur={() => {
-                          const num = Math.max(0, Math.min(seg.max, Number(seg.value) || 0));
-                          seg.setValue(String(num).padStart(2, "0"));
+                          const num = resolveSegmentNumber(seg.id, seg.max);
+                          setSegmentDraft(seg.id, String(num).padStart(2, "0"));
+                          setActiveSegmentPlaceholder(null);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
@@ -743,7 +793,6 @@ export default function FocusRoomPage() {
                           ) {
                             e.preventDefault();
                             seg.nextRef.current.focus();
-                            seg.nextRef.current.select();
                           } else if (
                             (e.key === "ArrowLeft" || (e.key === "Backspace" && seg.value === "")) &&
                             seg.prevRef?.current &&
@@ -751,12 +800,11 @@ export default function FocusRoomPage() {
                           ) {
                             e.preventDefault();
                             seg.prevRef.current.focus();
-                            seg.prevRef.current.select();
                           }
                         }}
                         className={cn(
                           timerTypographyClass,
-                          "w-[2.15ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none",
+                          "w-[2.15ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none placeholder:text-current placeholder:opacity-45",
                           isLightEnv ? "focus:bg-black/10" : "focus:bg-white/10"
                         )}
                       />
