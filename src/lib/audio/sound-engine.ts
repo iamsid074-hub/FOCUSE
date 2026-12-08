@@ -346,24 +346,54 @@ class FocusSoundEngine {
     }
   }
 
-  public playCompletionChime() {
+  public unlock() {
     if (typeof window === "undefined") return;
-    const ctx = this.ensureContext();
-    const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 soft harmonic bell
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-      gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.14 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 1.2);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.14);
-      osc.stop(now + idx * 0.14 + 1.3);
-    });
+    try {
+      const ctx = this.ensureContext();
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      // Ignore autoplay lock errors before user interaction
+    }
+  }
+
+  public async playCompletionChime(repeats = 3) {
+    if (typeof window === "undefined") return;
+    try {
+      const ctx = this.ensureContext();
+      if (ctx.state === "suspended") {
+        await ctx.resume().catch(() => {});
+      }
+      const baseTime = ctx.currentTime + 0.03;
+      const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 soft harmonic bell
+      const repeatGapSec = 0.95;
+
+      for (let rep = 0; rep < repeats; rep++) {
+        const repStart = baseTime + rep * repeatGapSec;
+        notes.forEach((freq, idx) => {
+          const t = repStart + idx * 0.11;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(0.22, t + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.9);
+        });
+      }
+    } catch {
+      // Ignore audio errors if blocked by browser policy
+    }
   }
 }
 

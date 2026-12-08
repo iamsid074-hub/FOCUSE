@@ -195,7 +195,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const notifyCompletion = useCallback(
     (finishedType: SessionType) => {
       if (settings.soundNotifications) {
-        soundEngine.playCompletionChime();
+        void soundEngine.playCompletionChime(3);
       }
       if (
         settings.browserNotifications &&
@@ -423,6 +423,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const start = useCallback(() => {
+    soundEngine.unlock();
     const now = Date.now();
     setNowMs(now);
     writeTimerSnapshot((prev) => {
@@ -469,6 +470,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resume = useCallback(() => {
+    soundEngine.unlock();
     const now = Date.now();
     setNowMs(now);
     writeTimerSnapshot((prev) => {
