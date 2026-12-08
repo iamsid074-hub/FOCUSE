@@ -103,6 +103,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setQuickCaptureOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setMobileMenuOpen(false);
       }
     };
     window.addEventListener("keydown", handler);
@@ -280,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="flex md:hidden items-center justify-center rounded-full bg-elevated h-9 w-9 text-text-primary hover:bg-hover"
+              className="flex md:hidden items-center justify-center rounded-full bg-elevated h-9 w-9 text-text-primary hover:bg-hover transition active:scale-[0.94] cursor-pointer"
               aria-label="Open navigation menu"
             >
               <Menu className="h-4 w-4" />
@@ -335,75 +337,122 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       ) : null}
 
-      {/* Mobile Full Navigation Drawer */}
-      {mobileMenuOpen ? (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md md:hidden">
-          <div className="ml-auto flex h-full w-[82vw] max-w-xs flex-col rounded-l-[32px] border-l border-border-subtle bg-surface p-5 overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
-              <span className="text-sm font-semibold">Navigation</span>
-              <button
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="rounded-full bg-elevated p-2 text-text-tertiary hover:text-text-primary"
+      {/* Mobile Full Navigation Drawer (layered backdrop + spring sheet + staggered sections) */}
+      <AnimatePresence>
+        {mobileMenuOpen ? (
+          <motion.div
+            key="mobile-nav-backdrop"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md md:hidden"
+          >
+            <motion.div
+              key="mobile-nav-sheet"
+              initial={prefersReducedMotion ? false : { x: "100%", opacity: 0.9, scale: 0.985 }}
+              animate={{ x: "0%", opacity: 1, scale: 1 }}
+              exit={{ x: "100%", opacity: 0.88, scale: 0.985 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 380, damping: 34, mass: 0.85 }
+              }
+              onClick={(e) => e.stopPropagation()}
+              className="ml-auto flex h-full w-[82vw] max-w-xs flex-col rounded-l-[32px] border-l border-border-subtle bg-surface/95 backdrop-blur-2xl p-5 overflow-y-auto shadow-2xl will-change-transform"
+            >
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.04, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className="flex items-center justify-between pb-4 border-b border-border-subtle"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-4 space-y-5 flex-1">
-              {NAV_GROUPS.map((group) => (
-                <div key={group.title}>
-                  <p className="px-3 mb-1.5 text-[10px] font-semibold tracking-wider text-text-tertiary">
-                    {group.title}
-                  </p>
-                  <ul className="space-y-1">
-                    {group.items.map((item) => {
-                      const active =
-                        item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                      const Icon = item.icon;
-                      return (
-                        <li key={item.href}>
-                          <Link
-                            href={item.href}
-                            onClick={() => setMobileMenuOpen(false)}
-                            className={cn(
-                              "flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-sm font-medium",
-                              active
-                                ? "bg-elevated text-text-primary"
-                                : "text-text-secondary hover:bg-elevated/60"
-                            )}
-                          >
-                            <Icon className="h-4 w-4" />
-                            <span>{item.label}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
-            <div className="border-t border-border-subtle pt-4 space-y-2">
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setQuickCaptureOpen(true);
+                <span className="text-sm font-semibold">Navigation</span>
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="rounded-full bg-elevated p-2 text-text-tertiary hover:text-text-primary transition active:scale-[0.94] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </motion.div>
+
+              <div className="mt-4 space-y-5 flex-1">
+                {NAV_GROUPS.map((group, groupIdx) => (
+                  <motion.div
+                    key={group.title}
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: 18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      delay: 0.07 + groupIdx * 0.045,
+                      duration: 0.32,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    <p className="px-3 mb-1.5 text-[10px] font-semibold tracking-wider text-text-tertiary">
+                      {group.title}
+                    </p>
+                    <ul className="space-y-1">
+                      {group.items.map((item) => {
+                        const active =
+                          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                        const Icon = item.icon;
+                        return (
+                          <li key={item.href}>
+                            <Link
+                              href={item.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={cn(
+                                "flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-sm font-medium transition active:scale-[0.98]",
+                                active
+                                  ? "bg-elevated text-text-primary"
+                                  : "text-text-secondary hover:bg-elevated/60"
+                              )}
+                            >
+                              <Icon className="h-4 w-4" />
+                              <span>{item.label}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </motion.div>
+                ))}
+              </div>
+
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  delay: 0.07 + NAV_GROUPS.length * 0.045,
+                  duration: 0.32,
+                  ease: [0.22, 1, 0.36, 1],
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-elevated px-4 py-2.5 text-xs font-medium text-text-primary cursor-pointer"
+                className="border-t border-border-subtle pt-4 space-y-2"
               >
-                <Zap className="h-3.5 w-3.5" />
-                Quick Capture Note
-              </button>
-              <Link
-                href={user ? "/settings/profile" : "/auth"}
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-full bg-accent-solid px-4 py-2.5 text-center text-xs font-semibold text-accent-solid-fg"
-              >
-                {user ? "Manage Account" : "Sign In / Sync"}
-              </Link>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setQuickCaptureOpen(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-elevated px-4 py-2.5 text-xs font-medium text-text-primary transition active:scale-[0.98] cursor-pointer"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Quick Capture Note
+                </button>
+                <Link
+                  href={user ? "/settings/profile" : "/auth"}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block rounded-full bg-accent-solid px-4 py-2.5 text-center text-xs font-semibold text-accent-solid-fg transition active:scale-[0.98]"
+                >
+                  {user ? "Manage Account" : "Sign In / Sync"}
+                </Link>
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Achievement Toast */}
       {unlockedDef ? (
