@@ -16,9 +16,8 @@ import { useAppData } from "@/components/providers/AppDataProvider";
 import { useTimer } from "@/components/providers/TimerProvider";
 import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Button, EmptyState, Modal, PageHeader, Surface } from "@/components/ui/primitives";
-import { computeDashboardAndAnalytics } from "@/lib/analytics/metrics";
 import { cn } from "@/lib/cn";
-import { formatDisplayDate, formatMinutesReadable, toLocalDateKey } from "@/lib/format";
+import { formatDisplayDate, toLocalDateKey } from "@/lib/format";
 import type { RecurrenceRule, Task, TaskPriority } from "@/lib/types";
 
 type TaskView = "today" | "upcoming" | "completed" | "all";
@@ -38,8 +37,6 @@ export default function TasksPage() {
     updateTask,
     deleteTask,
     toggleTaskComplete,
-    setDailyGoalForDate,
-    updateSettings,
   } = useAppData();
   const { setTaskId, start } = useTimer();
 
@@ -51,8 +48,6 @@ export default function TasksPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [goalModalOpen, setGoalModalOpen] = useState(false);
-  const [goalMinutesInput, setGoalMinutesInput] = useState(workspace.settings.dailyGoalMinutes);
 
   // Task form state
   const [title, setTitle] = useState("");
@@ -65,17 +60,6 @@ export default function TasksPage() {
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule>("daily");
 
   const todayKey = toLocalDateKey();
-  const stats = useMemo(
-    () =>
-      computeDashboardAndAnalytics(
-        workspace.sessions,
-        workspace.tasks,
-        workspace.dailyGoals,
-        workspace.settings,
-        "7d"
-      ),
-    [workspace.sessions, workspace.tasks, workspace.dailyGoals, workspace.settings]
-  );
 
   const subjects = useMemo(() => {
     const set = new Set<string>(["General"]);
@@ -187,35 +171,6 @@ export default function TasksPage() {
           </Button>
         }
       />
-
-      {/* Compact Daily Study Target Strip */}
-      <Surface className="px-5 py-4">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-text-secondary">
-            Today&apos;s Goal ·{" "}
-            <span className="font-semibold text-text-primary tabular-nums">
-              {formatMinutesReadable(stats.todayMinutes)} /{" "}
-              {formatMinutesReadable(stats.todayGoalMinutes)}
-            </span>{" "}
-            <span className="text-text-tertiary">({stats.todayGoalPercent}%)</span>
-          </span>
-          <button
-            onClick={() => {
-              setGoalMinutesInput(stats.todayGoalMinutes);
-              setGoalModalOpen(true);
-            }}
-            className="text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer"
-          >
-            Edit goal
-          </button>
-        </div>
-        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
-          <div
-            className="h-full rounded-full bg-accent-solid transition-all duration-300"
-            style={{ width: `${stats.todayGoalPercent}%` }}
-          />
-        </div>
-      </Surface>
 
       {/* Clean View Tabs & Search */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -535,58 +490,6 @@ export default function TasksPage() {
               Cancel
             </Button>
             <Button type="submit">{editingTask ? "Save Changes" : "Create Task"}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Daily Goal Modal */}
-      <Modal
-        open={goalModalOpen}
-        onClose={() => setGoalModalOpen(false)}
-        title="Daily Study Goal"
-        subtitle="Set your focus target for today."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const safe = Math.max(15, goalMinutesInput);
-            setDailyGoalForDate(todayKey, safe);
-            updateSettings({ dailyGoalMinutes: safe });
-            setGoalModalOpen(false);
-          }}
-          className="space-y-4"
-        >
-          <div>
-            <label className="block text-xs font-medium text-text-secondary">
-              Target (minutes) — {(goalMinutesInput / 60).toFixed(1)} hours
-            </label>
-            <input
-              type="number"
-              min={15}
-              max={720}
-              step={15}
-              value={goalMinutesInput}
-              onChange={(e) => setGoalMinutesInput(Number(e.target.value))}
-              className="mt-1.5 w-full rounded-2xl border border-border-subtle bg-elevated px-4 py-2.5 text-sm text-text-primary"
-            />
-            <div className="mt-3 flex flex-wrap gap-2">
-              {[60, 120, 180, 240, 300].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setGoalMinutesInput(m)}
-                  className="rounded-full border border-border-subtle bg-elevated px-3.5 py-1.5 text-xs text-text-secondary hover:text-text-primary cursor-pointer"
-                >
-                  {formatMinutesReadable(m)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setGoalModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Save Goal</Button>
           </div>
         </form>
       </Modal>
