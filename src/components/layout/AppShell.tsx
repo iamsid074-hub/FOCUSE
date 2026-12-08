@@ -332,13 +332,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-          <button
-            onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-medium text-text-tertiary hover:text-text-secondary"
-          >
-            <Menu className="h-4 w-4" />
-            <span>More</span>
-          </button>
         </nav>
       ) : null}
 
