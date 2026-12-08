@@ -10,10 +10,7 @@ import {
   Minimize2,
   Pause,
   Play,
-  Plus,
-  RotateCcw,
   ShieldAlert,
-  SkipForward,
   Smartphone,
   Sparkles,
   Square,
@@ -57,8 +54,6 @@ export default function FocusRoomPage() {
     pause,
     resume,
     reset,
-    addMinutes,
-    skipSession,
     endSessionEarly,
   } = useTimer();
   const { activeSounds, volumes, toggleSound, setSoundVolume, stopAllSounds, isAnyPlaying } =
@@ -310,12 +305,100 @@ export default function FocusRoomPage() {
               {formatClockTime(now, workspace.settings.timeFormat)}
             </span>
           ) : null}
+
+          {/* Clean Atmosphere Selector Pill (Top-Left beside clock) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setEnvMenuOpen((p) => !p)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border font-medium backdrop-blur-xl transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
+                landscapeMode
+                  ? "h-7 px-2.5 text-[11px]"
+                  : "h-8 px-3 text-xs [@media(orientation:landscape)_and_(max-height:540px)]:h-7 [@media(orientation:landscape)_and_(max-height:540px)]:px-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]",
+                panelBg
+              )}
+            >
+              <Sparkles className="h-3.5 w-3.5 opacity-75 shrink-0" />
+              <span className="max-w-[110px] sm:max-w-none truncate">{envMeta.name}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+            </button>
+
+            <AnimatePresence>
+              {envMenuOpen ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9, y: -8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.94, y: -6 }}
+                  transition={{ type: "spring", stiffness: 460, damping: 30, mass: 0.78 }}
+                  style={{ transformOrigin: "top left" }}
+                  className={cn(
+                    "liquid-glass absolute top-11 left-0 z-30 w-64 rounded-[24px] p-2",
+                    isLightEnv ? "text-zinc-900" : "text-zinc-100"
+                  )}
+                >
+                  <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                    Atmosphere
+                  </p>
+                  <div className="space-y-1">
+                    {FOCUS_ENVIRONMENTS.map((env) => {
+                      const active = envId === env.id;
+                      return (
+                        <button
+                          key={env.id}
+                          type="button"
+                          onClick={() => {
+                            updateSettings({ defaultEnvironment: env.id });
+                            setEnvMenuOpen(false);
+                          }}
+                          className={cn(
+                            "relative flex w-full items-center gap-2.5 rounded-full p-1.5 pr-3 text-left text-xs font-medium transition cursor-pointer",
+                            active
+                              ? isLightEnv
+                                ? "text-white"
+                                : "text-zinc-950"
+                              : isLightEnv
+                              ? "hover:bg-black/5"
+                              : "hover:bg-white/10"
+                          )}
+                        >
+                          {active ? (
+                            <motion.span
+                              layoutId="liquid-env-active"
+                              transition={{ type: "spring", stiffness: 500, damping: 34 }}
+                              className={cn(
+                                "absolute inset-0 rounded-full shadow-sm",
+                                isLightEnv ? "bg-zinc-900" : "bg-white"
+                              )}
+                            />
+                          ) : null}
+                          <span
+                            className={cn(
+                              "relative z-10 h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/15",
+                              env.swatchClass
+                            )}
+                          >
+                            {env.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={env.imageUrl} alt="" className="h-full w-full object-cover" />
+                            ) : null}
+                          </span>
+                          <span className="relative z-10 truncate">{env.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+
           {workspace.settings.focusRemindersEnabled &&
           workspace.settings.distractionDomains.length > 0 &&
           isRunning ? (
             <span
               className={cn(
-                "hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] backdrop-blur-xl",
+                "hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] backdrop-blur-xl",
                 panelBg
               )}
               title="Configured focus reminder list"
@@ -567,205 +650,73 @@ export default function FocusRoomPage() {
           </div>
         ) : null}
 
-        {/* Primary Timer Controls (auto-hides when running until user taps timer) */}
-        <div
-          className={cn(
-            "mt-7 sm:mt-8 [@media(orientation:landscape)_and_(max-height:540px)]:mt-3 [@media(orientation:landscape)_and_(max-height:540px)]:scale-90 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 transition-opacity duration-300",
-            landscapeMode && "mt-4 sm:mt-5 scale-90",
-            !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
-          )}
-        >
-          {timer.status === "idle" && (
-            <button
-              onClick={handleStart}
-              className={cn(
-                "inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold shadow-sm transition active:scale-[0.97] cursor-pointer",
-                isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
-              )}
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Start
-            </button>
-          )}
-
-          {timer.status === "running" && (
-            <button
-              onClick={pause}
-              className={cn(
-                "inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold shadow-sm transition active:scale-[0.97] cursor-pointer",
-                isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
-              )}
-            >
-              <Pause className="h-4 w-4" />
-              Pause
-            </button>
-          )}
-
-          {timer.status === "paused" && (
-            <button
-              onClick={handleResume}
-              className={cn(
-                "inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold shadow-sm transition active:scale-[0.97] cursor-pointer",
-                isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
-              )}
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Resume
-            </button>
-          )}
-
-          {timer.status !== "idle" && timer.mode !== "stopwatch" ? (
-            <button
-              onClick={() => addMinutes(5)}
-              className={cn(
-                "inline-flex h-11 items-center gap-1 rounded-full border px-4 text-xs font-medium backdrop-blur-md active:scale-[0.97] cursor-pointer",
-                panelBg
-              )}
-              title="Add 5 minutes"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              5m
-            </button>
-          ) : null}
-
-          {timer.status !== "idle" ? (
-            <button
-              onClick={endSessionEarly}
-              className={cn(
-                "inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-xs font-medium backdrop-blur-md active:scale-[0.97] cursor-pointer",
-                panelBg
-              )}
-              title="End session"
-            >
-              <Square className="h-3.5 w-3.5" />
-              End
-            </button>
-          ) : null}
-
-          {timer.status !== "idle" && timer.mode !== "stopwatch" ? (
-            <button
-              onClick={skipSession}
-              className={cn(
-                "inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-xs font-medium backdrop-blur-md active:scale-[0.97] cursor-pointer",
-                panelBg
-              )}
-              title="Skip to next session"
-            >
-              <SkipForward className="h-3.5 w-3.5" />
-              Skip
-            </button>
-          ) : null}
-
-          {timer.status !== "idle" ? (
-            <button
-              onClick={reset}
-              className={cn(
-                "inline-flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md active:scale-[0.97] cursor-pointer",
-                panelBg
-              )}
-              aria-label="Reset timer"
-              title="Reset (R)"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
       </div>
 
-      {/* Bottom Clean Atmosphere Selector (pinned bottom-left, auto-hides when running) */}
+      {/* Bottom Primary Controls: Start/Pause/Resume (Left) & End (Right) */}
       <div
         className={cn(
-          "absolute bottom-4 left-4 sm:bottom-6 sm:left-8 z-20 flex items-center justify-start transition-opacity duration-300",
-          landscapeMode && "bottom-3 left-4 sm:bottom-4 sm:left-6",
-          "[@media(orientation:landscape)_and_(max-height:540px)]:bottom-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:left-4",
+          "absolute bottom-5 inset-x-5 sm:bottom-7 sm:inset-x-8 z-20 flex items-center justify-between gap-3 transition-opacity duration-300",
+          landscapeMode && "bottom-3.5 inset-x-4 sm:bottom-4 sm:inset-x-6",
+          "[@media(orientation:landscape)_and_(max-height:540px)]:bottom-3 [@media(orientation:landscape)_and_(max-height:540px)]:inset-x-4",
           !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
         )}
       >
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setEnvMenuOpen((p) => !p)}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-full border font-medium backdrop-blur-xl transition hover:opacity-85 active:scale-[0.97] cursor-pointer",
-              landscapeMode
-                ? "h-7 px-2.5 text-[11px]"
-                : "h-9 px-3.5 text-xs [@media(orientation:landscape)_and_(max-height:540px)]:h-7 [@media(orientation:landscape)_and_(max-height:540px)]:px-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]",
-              panelBg
-            )}
-          >
-            <Sparkles className="h-3.5 w-3.5 opacity-75" />
-            <span>{envMeta.name}</span>
-            <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-          </button>
+        {(() => {
+          const primaryAction =
+            timer.status === "idle"
+              ? {
+                  label: "Start",
+                  onClick: handleStart,
+                  icon: <Play className="h-4 w-4 sm:h-[18px] sm:w-[18px] fill-current" />,
+                }
+              : timer.status === "running"
+              ? {
+                  label: "Pause",
+                  onClick: pause,
+                  icon: <Pause className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />,
+                }
+              : {
+                  label: "Resume",
+                  onClick: handleResume,
+                  icon: <Play className="h-4 w-4 sm:h-[18px] sm:w-[18px] fill-current" />,
+                };
+          return (
+            <button
+              type="button"
+              onClick={primaryAction.onClick}
+              className={cn(
+                "inline-flex items-center justify-center gap-2.5 rounded-full font-semibold shadow-lg transition active:scale-[0.97] cursor-pointer",
+                landscapeMode
+                  ? "h-12 min-w-[126px] px-6 text-sm"
+                  : "h-14 min-w-[140px] sm:h-15 sm:min-w-[164px] px-7 sm:px-9 text-[15px] sm:text-base [@media(orientation:landscape)_and_(max-height:540px)]:h-11 [@media(orientation:landscape)_and_(max-height:540px)]:min-w-[116px] [@media(orientation:landscape)_and_(max-height:540px)]:px-5 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm",
+                isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
+              )}
+            >
+              {primaryAction.icon}
+              {primaryAction.label}
+            </button>
+          );
+        })()}
 
-          <AnimatePresence>
-            {envMenuOpen ? (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.94, y: 6 }}
-                transition={{ type: "spring", stiffness: 460, damping: 30, mass: 0.78 }}
-                style={{ transformOrigin: "bottom left" }}
-                className={cn(
-                  "liquid-glass absolute bottom-12 left-0 z-30 w-64 rounded-[24px] p-2",
-                  isLightEnv ? "text-zinc-900" : "text-zinc-100"
-                )}
-              >
-                <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
-                  Atmosphere
-                </p>
-                <div className="space-y-1">
-                  {FOCUS_ENVIRONMENTS.map((env) => {
-                    const active = envId === env.id;
-                    return (
-                      <button
-                        key={env.id}
-                        type="button"
-                        onClick={() => {
-                          updateSettings({ defaultEnvironment: env.id });
-                          setEnvMenuOpen(false);
-                        }}
-                        className={cn(
-                          "relative flex w-full items-center gap-2.5 rounded-full p-1.5 pr-3 text-left text-xs font-medium transition cursor-pointer",
-                          active
-                            ? isLightEnv
-                              ? "text-white"
-                              : "text-zinc-950"
-                            : isLightEnv
-                            ? "hover:bg-black/5"
-                            : "hover:bg-white/10"
-                        )}
-                      >
-                        {active ? (
-                          <motion.span
-                            layoutId="liquid-env-active"
-                            transition={{ type: "spring", stiffness: 500, damping: 34 }}
-                            className={cn(
-                              "absolute inset-0 rounded-full shadow-sm",
-                              isLightEnv ? "bg-zinc-900" : "bg-white"
-                            )}
-                          />
-                        ) : null}
-                        <span
-                          className={cn(
-                            "relative z-10 h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/15",
-                            env.swatchClass
-                          )}
-                        >
-                          {env.imageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={env.imageUrl} alt="" className="h-full w-full object-cover" />
-                          ) : null}
-                        </span>
-                        <span className="relative z-10 truncate">{env.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </div>
+        <button
+          type="button"
+          disabled={timer.status === "idle"}
+          onClick={endSessionEarly}
+          className={cn(
+            "inline-flex items-center justify-center gap-2.5 rounded-full border font-semibold backdrop-blur-xl transition",
+            landscapeMode
+              ? "h-12 min-w-[112px] px-6 text-sm"
+              : "h-14 min-w-[124px] sm:h-15 sm:min-w-[148px] px-7 sm:px-9 text-[15px] sm:text-base [@media(orientation:landscape)_and_(max-height:540px)]:h-11 [@media(orientation:landscape)_and_(max-height:540px)]:min-w-[106px] [@media(orientation:landscape)_and_(max-height:540px)]:px-5 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm",
+            timer.status === "idle"
+              ? "opacity-40 cursor-not-allowed"
+              : "active:scale-[0.97] cursor-pointer hover:opacity-90",
+            panelBg
+          )}
+          title="End session"
+        >
+          <Square className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+          End
+        </button>
       </div>
 
       {/* Inline Ambient Sound Mini-Mixer Modal */}
