@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ChevronDown,
   Home,
@@ -61,8 +61,11 @@ export default function FocusRoomPage() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const autoHideRef = useRef<number | null>(null);
+  const exitTimeoutRef = useRef<number | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const [landscapeMode, setLandscapeMode] = useState(false);
+  const [exitingToHome, setExitingToHome] = useState(false);
   const [isPortraitViewport, setIsPortraitViewport] = useState(false);
   const [controlsRevealed, setControlsRevealed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -183,18 +186,42 @@ export default function FocusRoomPage() {
     }
   }, []);
 
-  const handleBackHome = useCallback(async () => {
-    setLandscapeMode(false);
-    try {
-      const orientation = screen.orientation as unknown as { unlock?: () => void };
-      orientation?.unlock?.();
-      if (document.fullscreenElement) {
-        await document.exitFullscreen().catch(() => {});
+  const handleBackHome = useCallback(() => {
+    if (exitingToHome) return;
+    setEnvMenuOpen(false);
+    setExitingToHome(true);
+
+    const navigateHome = async () => {
+      setLandscapeMode(false);
+      try {
+        const orientation = screen.orientation as unknown as { unlock?: () => void };
+        orientation?.unlock?.();
+        if (document.fullscreenElement) {
+          await document.exitFullscreen().catch(() => {});
+        }
+      } catch {
+        // Ignore fullscreen/orientation cleanup errors
       }
-    } catch {
-      // Ignore fullscreen/orientation cleanup errors
+      router.push("/");
+    };
+
+    if (prefersReducedMotion) {
+      void navigateHome();
+      return;
     }
-    router.push("/");
+
+    exitTimeoutRef.current = window.setTimeout(() => {
+      void navigateHome();
+    }, 260);
+  }, [exitingToHome, prefersReducedMotion, router]);
+
+  useEffect(() => {
+    router.prefetch("/");
+    return () => {
+      if (exitTimeoutRef.current !== null) {
+        window.clearTimeout(exitTimeoutRef.current);
+      }
+    };
   }, [router]);
 
   const handleStart = useCallback(() => {
@@ -272,7 +299,8 @@ export default function FocusRoomPage() {
         }
       }}
       className={cn(
-        "relative flex flex-col items-center justify-center overflow-hidden transition-all duration-300",
+        "relative flex flex-col items-center justify-center overflow-hidden transition-[opacity,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        exitingToHome && "opacity-0 blur-[6px] pointer-events-none",
         forceRotateToLandscape
           ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-4"
           : landscapeMode || isFullscreen
@@ -514,7 +542,7 @@ export default function FocusRoomPage() {
                 label: "Back to Home",
                 icon: <Home className="h-3.5 w-3.5" />,
                 detached: true,
-                onClick: () => void handleBackHome(),
+                onClick: () => handleBackHome(),
               },
             ]}
           />
@@ -524,7 +552,8 @@ export default function FocusRoomPage() {
       {/* Center Timer Stage (mathematically centered in viewport) */}
       <div
         className={cn(
-          "relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center text-center",
+          "relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center text-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          exitingToHome && "scale-[0.96]",
           landscapeMode
             ? "py-0"
             : "py-2 [@media(orientation:landscape)_and_(max-height:540px)]:py-0"

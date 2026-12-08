@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Award,
   BarChart3,
@@ -80,6 +81,7 @@ const MOBILE_PRIMARY_NAV: NavItem[] = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isFocusRoute = pathname === "/focus";
+  const prefersReducedMotion = useReducedMotion();
   const { workspace, user, newlyUnlockedBadgeIds, dismissUnlockedBadges } = useAppData();
   const { timer, displaySeconds } = useTimer();
   const { isAnyPlaying } = useSound();
@@ -292,7 +294,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             isFocusRoute ? "py-3" : "py-5"
           )}
         >
-          {children}
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={pathname}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
