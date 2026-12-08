@@ -259,6 +259,9 @@ export default function FocusRoomPage() {
     : "bg-white/[0.06] border-white/10 text-zinc-100";
 
   const forceRotateToLandscape = landscapeMode && isPortraitViewport;
+  const controlsTransition = controlsVisible
+    ? { duration: 0.48, ease: [0.22, 1, 0.36, 1] as const }
+    : { duration: 2, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <div
@@ -283,12 +286,19 @@ export default function FocusRoomPage() {
       />
 
       {/* Top HUD Bar (pinned top so center timer stays mathematically centered) */}
-      <div
+      <motion.div
+        initial={false}
+        animate={{
+          opacity: controlsVisible ? 1 : 0,
+          y: controlsVisible ? 0 : -8,
+          filter: controlsVisible ? "blur(0px)" : "blur(4px)",
+        }}
+        transition={controlsTransition}
         className={cn(
-          "absolute top-4 inset-x-4 sm:top-6 sm:inset-x-8 z-20 flex flex-wrap items-center justify-between gap-2 transition-opacity duration-300",
+          "absolute top-4 inset-x-4 sm:top-6 sm:inset-x-8 z-20 flex flex-wrap items-center justify-between gap-2 will-change-transform",
           landscapeMode && "top-3 inset-x-4 sm:top-4 sm:inset-x-6",
           "[@media(orientation:landscape)_and_(max-height:540px)]:top-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:inset-x-4",
-          !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
+          !controlsVisible && "pointer-events-none"
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -508,7 +518,7 @@ export default function FocusRoomPage() {
             ]}
           />
         </div>
-      </div>
+      </motion.div>
 
       {/* Center Timer Stage (mathematically centered in viewport) */}
       <div
@@ -624,13 +634,19 @@ export default function FocusRoomPage() {
           </button>
         )}
 
-        {/* Minimal Session Progress Bar (auto-hides when running) */}
+        {/* Minimal Session Progress Bar (2s fade-out on start, smooth glide-in on tap) */}
         {timer.mode !== "stopwatch" ? (
-          <div
+          <motion.div
+            initial={false}
+            animate={{
+              opacity: controlsVisible ? 1 : 0,
+              scaleX: controlsVisible ? 1 : 0.94,
+            }}
+            transition={controlsTransition}
             className={cn(
-              "mt-5 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 w-full max-w-[260px] sm:max-w-sm transition-opacity duration-300",
+              "mt-5 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 w-full max-w-[260px] sm:max-w-sm",
               landscapeMode && "mt-3 max-w-[220px] sm:max-w-xs",
-              !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
+              !controlsVisible && "pointer-events-none"
             )}
           >
             <div
@@ -647,18 +663,25 @@ export default function FocusRoomPage() {
                 style={{ width: `${Math.round(progressRatio * 100)}%` }}
               />
             </div>
-          </div>
+          </motion.div>
         ) : null}
 
       </div>
 
-      {/* Bottom Primary Controls: Start/Pause/Resume (Left) & End (Right) */}
-      <div
+      {/* Bottom Primary Controls: Full-length 2-column grid (Start/Pause/Resume Left & End Right) */}
+      <motion.div
+        initial={false}
+        animate={{
+          opacity: controlsVisible ? 1 : 0,
+          y: controlsVisible ? 0 : 12,
+          filter: controlsVisible ? "blur(0px)" : "blur(4px)",
+        }}
+        transition={controlsTransition}
         className={cn(
-          "absolute bottom-5 inset-x-5 sm:bottom-7 sm:inset-x-8 z-20 flex items-center justify-between gap-3 transition-opacity duration-300",
+          "absolute bottom-4 inset-x-4 sm:bottom-7 sm:inset-x-8 z-20 grid grid-cols-2 gap-3 will-change-transform",
           landscapeMode && "bottom-3.5 inset-x-4 sm:bottom-4 sm:inset-x-6",
           "[@media(orientation:landscape)_and_(max-height:540px)]:bottom-3 [@media(orientation:landscape)_and_(max-height:540px)]:inset-x-4",
-          !controlsVisible ? "opacity-0 pointer-events-none" : "opacity-100"
+          !controlsVisible && "pointer-events-none"
         )}
       >
         {(() => {
@@ -685,10 +708,10 @@ export default function FocusRoomPage() {
               type="button"
               onClick={primaryAction.onClick}
               className={cn(
-                "inline-flex items-center justify-center gap-2.5 rounded-full font-semibold shadow-lg transition active:scale-[0.97] cursor-pointer",
+                "inline-flex w-full items-center justify-center gap-2.5 rounded-full font-semibold shadow-lg transition active:scale-[0.98] cursor-pointer",
                 landscapeMode
-                  ? "h-12 min-w-[126px] px-6 text-sm"
-                  : "h-14 min-w-[140px] sm:h-15 sm:min-w-[164px] px-7 sm:px-9 text-[15px] sm:text-base [@media(orientation:landscape)_and_(max-height:540px)]:h-11 [@media(orientation:landscape)_and_(max-height:540px)]:min-w-[116px] [@media(orientation:landscape)_and_(max-height:540px)]:px-5 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm",
+                  ? "h-12 px-5 text-sm"
+                  : "h-14 sm:h-15 px-6 text-[15px] sm:text-base [@media(orientation:landscape)_and_(max-height:540px)]:h-11 [@media(orientation:landscape)_and_(max-height:540px)]:px-4 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm",
                 isLightEnv ? "bg-zinc-900 text-white" : "bg-white text-zinc-950"
               )}
             >
@@ -703,13 +726,13 @@ export default function FocusRoomPage() {
           disabled={timer.status === "idle"}
           onClick={endSessionEarly}
           className={cn(
-            "inline-flex items-center justify-center gap-2.5 rounded-full border font-semibold backdrop-blur-xl transition",
+            "inline-flex w-full items-center justify-center gap-2.5 rounded-full border font-semibold backdrop-blur-xl transition",
             landscapeMode
-              ? "h-12 min-w-[112px] px-6 text-sm"
-              : "h-14 min-w-[124px] sm:h-15 sm:min-w-[148px] px-7 sm:px-9 text-[15px] sm:text-base [@media(orientation:landscape)_and_(max-height:540px)]:h-11 [@media(orientation:landscape)_and_(max-height:540px)]:min-w-[106px] [@media(orientation:landscape)_and_(max-height:540px)]:px-5 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm",
+              ? "h-12 px-5 text-sm"
+              : "h-14 sm:h-15 px-6 text-[15px] sm:text-base [@media(orientation:landscape)_and_(max-height:540px)]:h-11 [@media(orientation:landscape)_and_(max-height:540px)]:px-4 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm",
             timer.status === "idle"
               ? "opacity-40 cursor-not-allowed"
-              : "active:scale-[0.97] cursor-pointer hover:opacity-90",
+              : "active:scale-[0.98] cursor-pointer hover:opacity-90",
             panelBg
           )}
           title="End session"
@@ -717,7 +740,7 @@ export default function FocusRoomPage() {
           <Square className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
           End
         </button>
-      </div>
+      </motion.div>
 
       {/* Inline Ambient Sound Mini-Mixer Modal */}
       <Modal
