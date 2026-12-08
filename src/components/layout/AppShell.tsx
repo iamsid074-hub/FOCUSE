@@ -82,13 +82,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isFocusRoute = pathname === "/focus";
   const prefersReducedMotion = useReducedMotion();
-  const { workspace, user, newlyUnlockedBadgeIds, dismissUnlockedBadges } = useAppData();
+  const {
+    workspace,
+    user,
+    pendingLocalImport,
+    importLocalToCloud,
+    dismissLocalImport,
+    newlyUnlockedBadgeIds,
+    dismissUnlockedBadges,
+  } = useAppData();
   const { timer, displaySeconds } = useTimer();
   const { isAnyPlaying } = useSound();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [importingLocal, setImportingLocal] = useState(false);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -296,6 +305,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             isFocusRoute ? "py-3" : "py-5"
           )}
         >
+          {user && pendingLocalImport && !isFocusRoute ? (
+            <div className="mb-5 flex flex-col gap-3 rounded-[24px] border border-border-strong bg-surface p-4 sm:flex-row sm:items-center sm:justify-between apple-surface">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-text-primary">
+                  Import local data into your account?
+                </p>
+                <p className="mt-0.5 text-[11px] text-text-secondary tabular-nums">
+                  Found {pendingLocalImport.tasks} tasks · {pendingLocalImport.sessions} sessions ·{" "}
+                  {pendingLocalImport.notes} notes saved locally on this device.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={dismissLocalImport}
+                  className="rounded-full px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-elevated cursor-pointer"
+                >
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  disabled={importingLocal}
+                  onClick={async () => {
+                    setImportingLocal(true);
+                    try {
+                      await importLocalToCloud();
+                    } finally {
+                      setImportingLocal(false);
+                    }
+                  }}
+                  className="rounded-full bg-accent-solid px-4 py-1.5 text-xs font-semibold text-accent-solid-fg transition active:scale-[0.97] disabled:opacity-50 cursor-pointer"
+                >
+                  {importingLocal ? "Importing..." : "Import Now"}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           <AnimatePresence initial={false}>
             <motion.div
               key={pathname}

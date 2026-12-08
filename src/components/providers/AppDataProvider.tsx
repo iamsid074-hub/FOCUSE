@@ -12,6 +12,7 @@ import { buildDemoWorkspace } from "@/lib/storage/demo-seed";
 import {
   clearLocalWorkspace,
   fetchSupabaseWorkspace,
+  getLocalPendingSummary,
   loadLocalWorkspace,
   saveLocalWorkspace,
 } from "@/lib/storage/repository";
@@ -86,7 +87,10 @@ interface AppDataContextValue {
   logDistraction: (reason: DistractionReason, notes?: string, sessionId?: string | null) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   updateProfile: (patch: Partial<Pick<UserProfile, "fullName" | "studyField" | "bio">>) => void;
-  // Workspace Management
+  // Workspace Management & Local-to-Cloud Merge
+  pendingLocalImport: { tasks: number; sessions: number; notes: number } | null;
+  importLocalToCloud: () => Promise<void>;
+  dismissLocalImport: () => void;
   exportPersonalData: () => void;
   loadDemoData: () => void;
   clearWorkspaceData: () => Promise<void>;
@@ -122,6 +126,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [newlyUnlockedBadgeIds, setNewlyUnlockedBadgeIds] = useState<string[]>([]);
+  const [pendingLocalImport, setPendingLocalImport] = useState<{
+    tasks: number;
+    sessions: number;
+    notes: number;
+  } | null>(null);
+
+  const checkPendingLocalImport = useCallback((userId: string) => {
+    if (typeof window === "undefined") return;
+    if (window.localStorage.getItem(`focus_os_merged_${userId}`) === "done") {
+      setPendingLocalImport(null);
+      return;
+    }
+    setPendingLocalImport(getLocalPendingSummary("local"));
+  }, []);
 
   const scopeId = user?.id ?? "local";
 
@@ -168,10 +186,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         setWorkspace(resolved);
         saveLocalWorkspace(resolved, initialUser.id);
         setTheme(resolved.settings.theme);
+        checkPendingLocalImport(initialUser.id);
       } else {
         const local = loadLocalWorkspace("local");
         setWorkspace(local);
         setTheme(local.settings.theme);
+        setPendingLocalImport(null);
       }
 
       setAuthLoading(false);
@@ -191,10 +211,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           saveLocalWorkspace(remote, nextUser.id);
           setTheme(remote.settings.theme);
         }
+        checkPendingLocalImport(nextUser.id);
       } else {
         const local = loadLocalWorkspace("local");
         setWorkspace(local);
         setTheme(local.settings.theme);
+        setPendingLocalImport(null);
       }
     });
 
@@ -202,7 +224,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       active = false;
       subscription?.data.subscription.unsubscribe();
     };
-  }, [supabaseConfigured, setTheme]);
+  }, [supabaseConfigured, setTheme, checkPendingLocalImport]);
 
   // Persist workspace changes locally
   useEffect(() => {
@@ -871,6 +893,193 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
+  const dismissLocalImport = useCallback(() => {
+    if (user && typeof window !== "undefined") {
+      window.localStorage.setItem(`focus_os_merged_${user.id}`, "done");
+    }
+    setPendingLocalImport(null);
+  }, [user]);
+
+  const importLocalToCloud = useCallback(async () => {
+    if (!user) return;
+    const local = loadLocalWorkspace("local");
+    const current = workspaceRef.current;
+    const now = new Date().toISOString();
+
+    const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]) => {
+      const seen = new Set(existing.map((x) => x.id));
+      const added = incoming.filter((x) => !seen.has(x.id));
+      return { merged: [...existing, ...added], added };
+    };
+
+    const tasksMerge = mergeById(current.tasks, local.tasks);
+    const sessionsMerge = mergeById(current.sessions, local.sessions);
+    const notesMerge = mergeById(current.notes, local.notes);
+    const presetsMerge = mergeById(current.soundPresets, local.soundPresets);
+    const distractionsMerge = mergeById(current.distractionLogs, local.distractionLogs);
+
+    const existingGoalDates = new Set(current.dailyGoals.map((g) => g.date));
+    const addedGoals = local.dailyGoals.filter((g) => !existingGoalDates.has(g.date));
+    const mergedGoals = [...current.dailyGoals, ...addedGoals];
+
+    const { newlyUnlocked } = evaluateAchievements(
+      sessionsMerge.merged,
+      current.unlockedAchievements,
+      current.settings.streakWeekendPause
+    );
+
+    const addedGenuineXp = sessionsMerge.added.reduce((acc, s) => {
+      if (s.sessionType === "focus" && s.completionStatus === "completed" && s.actualDurationSec >= 60) {
+        return acc + calculateSessionXp(s.actualDurationSec, s.distractionCount);
+      }
+      return acc;
+    }, 0);
+    const nextXp = current.profile.xp + addedGenuineXp + newlyUnlocked.length * 50;
+    const nextLevel = computeLevelFromXp(nextXp).level;
+
+    const mergedSnapshot: WorkspaceSnapshot = {
+      ...current,
+      tasks: tasksMerge.merged,
+      sessions: sessionsMerge.merged,
+      notes: notesMerge.merged,
+      dailyGoals: mergedGoals,
+      soundPresets: presetsMerge.merged,
+      distractionLogs: distractionsMerge.merged,
+      unlockedAchievements: [...current.unlockedAchievements, ...newlyUnlocked],
+      profile: {
+        ...current.profile,
+        xp: nextXp,
+        level: nextLevel,
+        updatedAt: now,
+      },
+    };
+
+    workspaceRef.current = mergedSnapshot;
+    setWorkspace(mergedSnapshot);
+    saveLocalWorkspace(mergedSnapshot, user.id);
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await Promise.all([
+        tasksMerge.added.length > 0
+          ? supabase.from("tasks").upsert(
+              tasksMerge.added.map((t) => ({
+                id: t.id,
+                user_id: user.id,
+                title: t.title,
+                description: t.description,
+                subject: t.subject,
+                priority: t.priority,
+                status: t.status,
+                deadline: t.deadline,
+                estimated_minutes: t.estimatedMinutes,
+                actual_minutes: t.actualMinutes,
+                is_recurring: t.isRecurring,
+                recurrence_rule: t.recurrenceRule,
+                completed_at: t.completedAt,
+                created_at: t.createdAt,
+                updated_at: t.updatedAt,
+              })),
+              { onConflict: "id" }
+            )
+          : Promise.resolve(),
+        sessionsMerge.added.length > 0
+          ? supabase.from("focus_sessions").upsert(
+              sessionsMerge.added.map((s) => ({
+                id: s.id,
+                user_id: user.id,
+                task_id: s.taskId,
+                subject: s.subject,
+                session_type: s.sessionType,
+                mode: s.mode,
+                start_time: s.startTime,
+                end_time: s.endTime,
+                planned_duration_sec: s.plannedDurationSec,
+                actual_duration_sec: s.actualDurationSec,
+                completion_status: s.completionStatus,
+                productivity_rating: s.productivityRating,
+                distraction_count: s.distractionCount,
+                notes: s.notes,
+              })),
+              { onConflict: "id" }
+            )
+          : Promise.resolve(),
+        notesMerge.added.length > 0
+          ? supabase.from("notes").upsert(
+              notesMerge.added.map((n) => ({
+                id: n.id,
+                user_id: user.id,
+                task_id: n.taskId,
+                title: n.title,
+                content: n.content,
+                tags: n.tags,
+                is_pinned: n.isPinned,
+                is_quick_capture: n.isQuickCapture,
+                created_at: n.createdAt,
+                updated_at: n.updatedAt,
+              })),
+              { onConflict: "id" }
+            )
+          : Promise.resolve(),
+        addedGoals.length > 0
+          ? supabase.from("daily_goals").upsert(
+              addedGoals.map((g) => ({
+                user_id: user.id,
+                goal_date: g.date,
+                target_minutes: g.targetMinutes,
+              })),
+              { onConflict: "user_id,goal_date" }
+            )
+          : Promise.resolve(),
+        presetsMerge.added.length > 0
+          ? supabase.from("sound_presets").upsert(
+              presetsMerge.added.map((p) => ({
+                id: p.id,
+                user_id: user.id,
+                name: p.name,
+                volumes: p.volumes,
+                master_volume: p.masterVolume,
+                created_at: p.createdAt,
+              })),
+              { onConflict: "id" }
+            )
+          : Promise.resolve(),
+        distractionsMerge.added.length > 0
+          ? supabase.from("distraction_logs").upsert(
+              distractionsMerge.added.map((d) => ({
+                id: d.id,
+                user_id: user.id,
+                session_id: d.sessionId,
+                reason: d.reason,
+                notes: d.notes,
+                logged_at: d.loggedAt,
+              })),
+              { onConflict: "id" }
+            )
+          : Promise.resolve(),
+        newlyUnlocked.length > 0
+          ? supabase.from("user_achievements").upsert(
+              newlyUnlocked.map((u) => ({
+                user_id: user.id,
+                achievement_id: u.achievementId,
+                unlocked_at: u.unlockedAt,
+              })),
+              { onConflict: "user_id,achievement_id" }
+            )
+          : Promise.resolve(),
+        supabase
+          .from("profiles")
+          .update({ xp: nextXp, level: nextLevel, updated_at: now })
+          .eq("id", user.id),
+      ]);
+    }
+
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(`focus_os_merged_${user.id}`, "done");
+    }
+    setPendingLocalImport(null);
+  }, [user]);
+
   const exportPersonalData = useCallback(() => {
     const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -937,6 +1146,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         logDistraction,
         updateSettings,
         updateProfile,
+        pendingLocalImport,
+        importLocalToCloud,
+        dismissLocalImport,
         exportPersonalData,
         loadDemoData,
         clearWorkspaceData,

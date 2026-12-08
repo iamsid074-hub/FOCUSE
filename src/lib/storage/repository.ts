@@ -63,6 +63,30 @@ export function clearLocalWorkspace(scopeId = "local") {
   window.localStorage.removeItem(getLocalStorageKey(scopeId));
 }
 
+export function getLocalPendingSummary(scopeId = "local"): {
+  tasks: number;
+  sessions: number;
+  notes: number;
+} | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.localStorage.getItem(getLocalStorageKey(scopeId));
+  if (!raw) return null;
+  const local = loadLocalWorkspace(scopeId);
+  if (local.isDemoData) return null;
+  const count =
+    local.tasks.length +
+    local.sessions.length +
+    local.notes.length +
+    local.dailyGoals.length +
+    local.soundPresets.length;
+  if (count === 0) return null;
+  return {
+    tasks: local.tasks.length,
+    sessions: local.sessions.length,
+    notes: local.notes.length,
+  };
+}
+
 /**
  * Fetches full user workspace from Supabase PostgreSQL tables when authenticated.
  */

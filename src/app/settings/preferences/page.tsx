@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Bell, Download, Plus, ShieldAlert, X } from "lucide-react";
+import { Bell, Download, Plus, ShieldAlert, Volume2, X } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Badge, Button, PageHeader, Surface } from "@/components/ui/primitives";
+import { soundEngine } from "@/lib/audio/sound-engine";
+import { triggerHaptic } from "@/lib/haptics";
 import { useHydrated } from "@/lib/hooks/useHydrated";
 
 export default function PreferencesSettingsPage() {
@@ -165,14 +167,29 @@ export default function PreferencesSettingsPage() {
               onChange={(e) => updateSettings({ autoStartSessions: e.target.checked })}
             />
           </label>
-          <label className="flex items-center justify-between text-xs cursor-pointer">
-            <span>Play gentle completion chime sound</span>
-            <input
-              type="checkbox"
-              checked={s.soundNotifications}
-              onChange={(e) => updateSettings({ soundNotifications: e.target.checked })}
-            />
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex flex-1 items-center justify-between gap-3 text-xs cursor-pointer">
+              <span>Play completion chime sound (3x)</span>
+              <input
+                type="checkbox"
+                checked={s.soundNotifications}
+                onChange={(e) => updateSettings({ soundNotifications: e.target.checked })}
+              />
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                soundEngine.unlock();
+                triggerHaptic([20, 60, 20]);
+                void soundEngine.playCompletionChime(3);
+              }}
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              Test Chime
+            </Button>
+          </div>
           <label className="flex items-center justify-between text-xs cursor-pointer">
             <span>Auto-hide Focus Room controls when timer runs</span>
             <input

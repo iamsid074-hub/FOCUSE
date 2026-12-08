@@ -12,7 +12,17 @@ type AuthMode = "login" | "signup" | "reset";
 
 export default function AuthPage() {
   const router = useRouter();
-  const { user, supabaseConfigured, signIn, signUp, sendPasswordReset, signOut } = useAppData();
+  const {
+    user,
+    supabaseConfigured,
+    pendingLocalImport,
+    importLocalToCloud,
+    dismissLocalImport,
+    signIn,
+    signUp,
+    sendPasswordReset,
+    signOut,
+  } = useAppData();
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -90,6 +100,32 @@ export default function AuthPage() {
           <p className="text-xs text-text-secondary">
             Connected as <span className="font-medium text-text-primary">{user.email}</span>. Your workspace syncs automatically.
           </p>
+          {pendingLocalImport ? (
+            <div className="rounded-2xl border border-border-subtle bg-elevated/70 p-3.5 space-y-2.5">
+              <p className="text-xs font-medium text-text-primary">
+                Local data found ({pendingLocalImport.tasks} tasks, {pendingLocalImport.sessions} sessions, {pendingLocalImport.notes} notes)
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    setLoading(true);
+                    try {
+                      await importLocalToCloud();
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  disabled={loading}
+                >
+                  {loading ? "Importing..." : "Import to Account"}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={dismissLocalImport}>
+                  Skip
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <div className="flex gap-2">
             <Link href="/settings/profile" className="flex-1">
               <Button variant="secondary" className="w-full">

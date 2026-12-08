@@ -10,6 +10,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { soundEngine } from "@/lib/audio/sound-engine";
+import { triggerHaptic } from "@/lib/haptics";
 import { createDefaultTimerState } from "@/lib/storage/defaults";
 import type {
   DistractionReason,
@@ -259,6 +260,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const notifyCompletion = useCallback(
     (finishedType: SessionType) => {
+      triggerHaptic([25, 80, 25, 80, 35]);
       if (settings.soundNotifications) {
         void soundEngine.playCompletionChime(3);
       }
@@ -505,6 +507,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const start = useCallback(() => {
     soundEngine.unlock();
+    triggerHaptic(14);
     const now = Date.now();
     setNowMs(now);
     writeTimerSnapshot((prev) => {
@@ -512,13 +515,13 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         prev.plannedDurationSec > 0 || prev.mode === "stopwatch"
           ? prev.plannedDurationSec
           : getPlannedSecondsForMode(
-              prev.mode,
-              prev.sessionType,
-              settings,
-              prev.customFocusMinutes,
-              prev.customBreakMinutes,
-              prev.customFocusSeconds
-            );
+            prev.mode,
+            prev.sessionType,
+            settings,
+            prev.customFocusMinutes,
+            prev.customBreakMinutes,
+            prev.customFocusSeconds
+          );
       return {
         ...prev,
         status: "running",
@@ -534,6 +537,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [settings]);
 
   const pause = useCallback(() => {
+    triggerHaptic(10);
     const now = Date.now();
     writeTimerSnapshot((prev) => {
       if (prev.status !== "running") return prev;
@@ -552,6 +556,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const resume = useCallback(() => {
     soundEngine.unlock();
+    triggerHaptic(14);
     const now = Date.now();
     setNowMs(now);
     writeTimerSnapshot((prev) => {
@@ -608,6 +613,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [transitionToNextPhase]);
 
   const endSessionEarly = useCallback(() => {
+    triggerHaptic([12, 40, 12]);
     const now = Date.now();
     const totalElapsed =
       timer.status === "running" && timer.startedAtMs

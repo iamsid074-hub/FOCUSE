@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  Check,
+  CheckSquare,
   ChevronDown,
   Home,
   Maximize2,
@@ -44,13 +46,14 @@ const AUTO_HIDE_DELAY_MS = 4000;
 
 export default function FocusRoomPage() {
   const router = useRouter();
-  const { workspace, updateSettings } = useAppData();
+  const { workspace, updateSettings, createTask } = useAppData();
   const {
     timer,
     displaySeconds,
     progressRatio,
     setMode,
     setCustomDurationSeconds,
+    setTaskId,
     start,
     pause,
     resume,
@@ -95,12 +98,17 @@ export default function FocusRoomPage() {
     value: string;
   } | null>(null);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [taskPickerOpen, setTaskPickerOpen] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
 
   const envId: FocusEnvironmentId = workspace.settings.defaultEnvironment ?? "minimal-black";
   const envMeta = FOCUS_ENVIRONMENTS.find((e) => e.id === envId) ?? FOCUS_ENVIRONMENTS[0];
   const isLightEnv = envMeta.isLight;
 
-  const overlayOpen = soundDrawerOpen || envMenuOpen || quickCaptureOpen;
+  const linkedTask = workspace.tasks.find((t) => t.id === timer.taskId) ?? null;
+  const openTasks = workspace.tasks.filter((t) => t.status !== "completed");
+
+  const overlayOpen = soundDrawerOpen || envMenuOpen || quickCaptureOpen || taskPickerOpen;
   const isRunning = timer.status === "running";
   const autoHideEnabled = workspace.settings.deepFocusHideUi;
   const controlsVisible = !isRunning || !autoHideEnabled || controlsRevealed || overlayOpen;
@@ -529,6 +537,18 @@ export default function FocusRoomPage() {
           )}
         >
           <button
+            onClick={() => setTaskPickerOpen(true)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition hover:bg-white/10 active:scale-[0.97] cursor-pointer",
+              linkedTask && (isLightEnv ? "bg-black/10" : "bg-white/12")
+            )}
+            title={linkedTask ? `Linked: ${linkedTask.title}` : "Link a task to this session"}
+          >
+            <CheckSquare className="h-3.5 w-3.5 shrink-0" />
+            <span className="max-w-[110px] truncate">{linkedTask ? linkedTask.title : "Task"}</span>
+          </button>
+
+          <button
             onClick={() => setQuickCaptureOpen(true)}
             className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition hover:bg-white/10 active:scale-[0.97] cursor-pointer"
             title="Quick Capture Note (N)"
@@ -584,6 +604,13 @@ export default function FocusRoomPage() {
               panelBg
             )}
             items={[
+              {
+                id: "task",
+                label: linkedTask ? `Task: ${linkedTask.title}` : "Link Task",
+                icon: <CheckSquare className="h-3.5 w-3.5" />,
+                active: Boolean(linkedTask),
+                onClick: () => setTaskPickerOpen(true),
+              },
               {
                 id: "landscape",
                 label: landscapeMode ? "Exit Landscape Mode" : "Landscape Mode",
@@ -1011,6 +1038,91 @@ export default function FocusRoomPage() {
           <Button size="sm" onClick={() => setSoundDrawerOpen(false)}>
             Done
           </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={taskPickerOpen}
+        onClose={() => setTaskPickerOpen(false)}
+        title="Link Task"
+        subtitle="Track this session's minutes directly toward a study task."
+      >
+        <div className="space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = newTaskTitle.trim();
+              if (!clean) return;
+              const created = createTask({ title: clean, estimatedMinutes: 25 });
+              setTaskId(created.id);
+              setNewTaskTitle("");
+              setTaskPickerOpen(false);
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder="Quick add & link task..."
+              className="flex-1 rounded-full border border-border-subtle bg-elevated px-4 py-2 text-xs text-text-primary placeholder:text-text-tertiary focus:border-border-strong focus:outline-none"
+            />
+            <Button type="submit" size="sm" disabled={!newTaskTitle.trim()}>
+              Add
+            </Button>
+          </form>
+
+          <div className="max-h-[50vh] space-y-1.5 overflow-y-auto pr-1">
+            <button
+              type="button"
+              onClick={() => {
+                setTaskId(null);
+                setTaskPickerOpen(false);
+              }}
+              className={cn(
+                "flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-xs font-medium transition cursor-pointer",
+                !timer.taskId
+                  ? "bg-accent-solid text-accent-solid-fg"
+                  : "bg-elevated text-text-secondary hover:text-text-primary"
+              )}
+            >
+              <span>No linked task (General focus)</span>
+              {!timer.taskId ? <Check className="h-3.5 w-3.5" /> : null}
+            </button>
+
+            {openTasks.map((t) => {
+              const selected = timer.taskId === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setTaskId(t.id);
+                    setTaskPickerOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition cursor-pointer",
+                    selected
+                      ? "bg-accent-solid text-accent-solid-fg"
+                      : "bg-elevated hover:bg-hover text-text-primary"
+                  )}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold">{t.title}</p>
+                    <p
+                      className={cn(
+                        "mt-0.5 text-[11px] tabular-nums",
+                        selected ? "opacity-80" : "text-text-tertiary"
+                      )}
+                    >
+                      {t.subject} · {t.actualMinutes}/{t.estimatedMinutes}m
+                    </p>
+                  </div>
+                  {selected ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </Modal>
 
