@@ -17,6 +17,7 @@ export function SessionCompleteModal() {
   if (!pendingSummary) return null;
 
   const task = workspace.tasks.find((t) => t.id === pendingSummary.taskId);
+  const isStopwatch = pendingSummary.mode === "stopwatch";
   const countsTowardAnalytics = pendingSummary.completionStatus === "completed";
   const alreadySaved = Boolean(pendingSummary.savedSessionId);
 
@@ -31,9 +32,17 @@ export function SessionCompleteModal() {
     <Modal
       open={Boolean(pendingSummary)}
       onClose={alreadySaved ? closePendingSummary : discardPendingSummary}
-      title={countsTowardAnalytics ? "Focus Session Completed" : "Session Ended Early"}
+      title={
+        isStopwatch
+          ? "Save Stopwatch Session"
+          : countsTowardAnalytics
+          ? "Focus Session Completed"
+          : "Session Ended Early"
+      }
       subtitle={
-        countsTowardAnalytics
+        isStopwatch && !alreadySaved
+          ? "Save this stopwatch session to count it toward your analytics, history, and streak."
+          : countsTowardAnalytics
           ? "Saved automatically to your history, analytics, and streak."
           : "Partial sessions are logged for your records without inflating analytics."
       }
@@ -47,9 +56,11 @@ export function SessionCompleteModal() {
             </p>
           </div>
           <div className="rounded-2xl bg-elevated p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-text-tertiary">Planned</p>
+            <p className="text-[11px] uppercase tracking-wider text-text-tertiary">
+              {isStopwatch ? "Mode" : "Planned"}
+            </p>
             <p className="mt-1 text-base sm:text-lg font-semibold tabular-nums text-text-primary">
-              {formatDurationSeconds(pendingSummary.plannedDurationSec)}
+              {isStopwatch ? "Stopwatch" : formatDurationSeconds(pendingSummary.plannedDurationSec)}
             </p>
           </div>
           <div className="rounded-2xl bg-elevated p-3.5">

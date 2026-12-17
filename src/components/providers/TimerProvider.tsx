@@ -634,36 +634,18 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
     const linkedTask = tasks.find((t) => t.id === timer.taskId);
 
-    if (timer.sessionType === "focus" && totalElapsed >= 60) {
-      const completionStatus = timer.mode === "stopwatch" ? "completed" : "ended_early";
+    const isStopwatch = timer.mode === "stopwatch";
+    const hasLoggableElapsed = isStopwatch ? totalElapsed >= 1 : totalElapsed >= 60;
+
+    if (timer.sessionType === "focus" && hasLoggableElapsed) {
+      const completionStatus = isStopwatch ? "completed" : "ended_early";
       const startTime =
         timer.sessionStartIso ?? new Date(now - totalElapsed * 1000).toISOString();
       const endTime = new Date(now).toISOString();
-      const plannedDurationSec =
-        timer.mode === "stopwatch" ? totalElapsed : timer.plannedDurationSec;
+      const plannedDurationSec = isStopwatch ? totalElapsed : timer.plannedDurationSec;
       const subject = linkedTask?.subject || DEFAULT_SUBJECT;
 
-      let savedSessionId: string | undefined;
-      if (completionStatus === "completed") {
-        const saved = recordFocusSession({
-          taskId: timer.taskId,
-          subject,
-          sessionType: "focus",
-          mode: timer.mode,
-          startTime,
-          endTime,
-          plannedDurationSec,
-          actualDurationSec: totalElapsed,
-          completionStatus: "completed",
-          productivityRating: null,
-          distractionCount: timer.distractionCountThisSession,
-          notes: "",
-        });
-        savedSessionId = saved.id;
-      }
-
       writePendingSummary({
-        savedSessionId,
         sessionType: "focus",
         mode: timer.mode,
         taskId: timer.taskId,
@@ -678,7 +660,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     }
 
     reset();
-  }, [timer, tasks, recordFocusSession, reset]);
+  }, [timer, tasks, reset]);
 
   const recordDistractionInSession = useCallback(
     (reason: DistractionReason, notes = "") => {

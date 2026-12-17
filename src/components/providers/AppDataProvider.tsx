@@ -6,6 +6,7 @@ import {
   calculateSessionXp,
   computeLevelFromXp,
   evaluateAchievements,
+  isGenuineCompletedFocusSession,
 } from "@/lib/analytics/metrics";
 import { createEmptyWorkspace, DEFAULT_SETTINGS, DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import { buildDemoWorkspace } from "@/lib/storage/demo-seed";
@@ -446,10 +447,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       };
 
       const prev = workspaceRef.current;
-      const isGenuineFocus =
-        newSession.sessionType === "focus" &&
-        newSession.completionStatus === "completed" &&
-        newSession.actualDurationSec >= 60;
+      const isGenuineFocus = isGenuineCompletedFocusSession(newSession);
 
       const earnedXp = isGenuineFocus
         ? calculateSessionXp(newSession.actualDurationSec, newSession.distractionCount)

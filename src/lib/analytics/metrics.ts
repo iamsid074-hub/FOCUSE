@@ -69,10 +69,12 @@ export const ACHIEVEMENTS_CATALOG: AchievementDefinition[] = [
 export type AnalyticsRange = "7d" | "30d" | "90d" | "all";
 
 export function isGenuineCompletedFocusSession(session: FocusSession): boolean {
+  const minDurationSec =
+    session.mode === "stopwatch" || session.mode === "custom" ? 1 : 60;
   return (
     session.sessionType === "focus" &&
     session.completionStatus === "completed" &&
-    session.actualDurationSec >= 60
+    session.actualDurationSec >= minDurationSec
   );
 }
 
