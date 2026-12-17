@@ -187,13 +187,13 @@ export default function FocusRoomPage() {
       };
       if (next) {
         if (document.fullscreenElement == null && document.documentElement.requestFullscreen) {
-          await document.documentElement.requestFullscreen().catch(() => {});
+          await document.documentElement.requestFullscreen().catch(() => { });
         }
-        await orientation?.lock?.("landscape").catch(() => {});
+        await orientation?.lock?.("landscape").catch(() => { });
       } else {
         orientation?.unlock?.();
         if (document.fullscreenElement) {
-          await document.exitFullscreen().catch(() => {});
+          await document.exitFullscreen().catch(() => { });
         }
       }
     } catch {
@@ -224,7 +224,7 @@ export default function FocusRoomPage() {
         const orientation = screen.orientation as unknown as { unlock?: () => void };
         orientation?.unlock?.();
         if (document.fullscreenElement) {
-          await document.exitFullscreen().catch(() => {});
+          await document.exitFullscreen().catch(() => { });
         }
       } catch {
         // Ignore fullscreen/orientation cleanup errors
@@ -264,8 +264,8 @@ export default function FocusRoomPage() {
   const resolveSegmentNumber = useCallback((id: "hours" | "minutes" | "seconds", max: number) => {
     const raw =
       draftsRef.current[id] === "" &&
-      focusedPrevRef.current?.id === id &&
-      !focusedPrevRef.current.edited
+        focusedPrevRef.current?.id === id &&
+        !focusedPrevRef.current.edited
         ? focusedPrevRef.current.prev
         : draftsRef.current[id];
     return Math.max(0, Math.min(max, Number(raw) || 0));
@@ -300,8 +300,8 @@ export default function FocusRoomPage() {
           focusField === "hours"
             ? hoursInputRef.current
             : focusField === "seconds"
-            ? secondsInputRef.current
-            : minutesInputRef.current;
+              ? secondsInputRef.current
+              : minutesInputRef.current;
         target?.focus();
       });
     },
@@ -379,13 +379,13 @@ export default function FocusRoomPage() {
         }
       }}
       className={cn(
-        "@container relative flex flex-col items-center justify-center overflow-hidden transition-[opacity,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "relative flex flex-col items-center justify-center overflow-hidden transition-[opacity,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         exitingToHome && "opacity-0 blur-[6px] pointer-events-none",
         forceRotateToLandscape
           ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-4"
           : landscapeMode || isFullscreen
           ? "fixed inset-0 z-50 min-h-screen p-4 sm:p-8 md:p-10"
-          : "min-h-[calc(100dvh-1.5rem)] md:min-h-[calc(100vh-8.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-1.5rem)] md:[@media(orientation:landscape)_and_(max-height:540px)]:min-h-[calc(100dvh-4.25rem)] rounded-[32px] border border-border-subtle p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3"
+          : "min-h-[100dvh] w-full p-4 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-3"
       )}
     >
       <FocusEnvironmentBackdrop
@@ -476,8 +476,8 @@ export default function FocusRoomPage() {
                                 ? "text-white"
                                 : "text-zinc-950"
                               : isLightEnv
-                              ? "hover:bg-black/5"
-                              : "hover:bg-white/10"
+                                ? "hover:bg-black/5"
+                                : "hover:bg-white/10"
                           )}
                         >
                           {active ? (
@@ -512,8 +512,8 @@ export default function FocusRoomPage() {
           </div>
 
           {workspace.settings.focusRemindersEnabled &&
-          workspace.settings.distractionDomains.length > 0 &&
-          isRunning ? (
+            workspace.settings.distractionDomains.length > 0 &&
+            isRunning ? (
             <span
               className={cn(
                 "hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] backdrop-blur-xl",
@@ -699,13 +699,13 @@ export default function FocusRoomPage() {
           const isHourLayout = editingDuration || displaySeconds >= 3600;
           const timerTypographyClass = cn(
             "font-sans leading-none font-bold tracking-[-0.04em] tabular-nums select-none",
-            landscapeMode
-              ? isHourLayout
-                ? "text-[clamp(3.5rem,min(18.5cqw,34vmin),18rem)]"
-                : "text-[clamp(5.25rem,min(28cqw,40vmin),21rem)]"
-              : isHourLayout
-              ? "text-[clamp(3.25rem,min(18.5cqw,35dvh),18rem)] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(3.25rem,min(18.5cqw,30dvh),10rem)]"
-              : "text-[clamp(4.5rem,min(28cqw,36dvh),21rem)] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4rem,min(26cqw,34dvh),11.5rem)]",
+            isHourLayout
+              ? "text-[clamp(3.4rem,15.5vw,5rem)] sm:text-[clamp(5rem,11vw,8rem)] md:text-[clamp(5.5rem,10.5vw,10.5rem)] xl:text-[clamp(8rem,11vw,12rem)] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(3.5rem,25dvh,8.25rem)]"
+              : "text-[clamp(4.85rem,22vw,6.25rem)] sm:text-[clamp(6.5rem,16vw,10rem)] md:text-[clamp(7.5rem,15vw,12.5rem)] xl:text-[clamp(10rem,16vw,14.5rem)] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(5.25rem,34dvh,11rem)]",
+            landscapeMode &&
+              (isHourLayout
+                ? "text-[clamp(3.75rem,24vmin,11rem)] sm:text-[clamp(5rem,25vmin,12.5rem)]"
+                : "text-[clamp(5.75rem,34vmin,14rem)] sm:text-[clamp(7rem,34vmin,14.5rem)]"),
             textMain
           );
 
@@ -832,7 +832,7 @@ export default function FocusRoomPage() {
                         }}
                         className={cn(
                           timerTypographyClass,
-                          "w-[2.05ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none placeholder:text-current placeholder:opacity-45",
+                          "w-[2.15ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none placeholder:text-current placeholder:opacity-45",
                           isLightEnv ? "focus:bg-black/10" : "focus:bg-white/10"
                         )}
                       />
@@ -863,8 +863,8 @@ export default function FocusRoomPage() {
                 isRunning
                   ? "Tap to show controls"
                   : timer.status === "idle" && timer.mode !== "stopwatch"
-                  ? "Tap to edit hours, minutes & seconds"
-                  : undefined
+                    ? "Tap to edit hours, minutes & seconds"
+                    : undefined
               }
               className={cn(
                 timerTypographyClass,
@@ -892,7 +892,7 @@ export default function FocusRoomPage() {
             }}
             transition={controlsTransition}
             className={cn(
-              "mt-5 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 w-full max-w-[260px] sm:max-w-sm",
+              "mt-6 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 w-full max-w-[260px] sm:max-w-md md:max-w-lg",
               landscapeMode && "mt-3 max-w-[220px] sm:max-w-xs",
               !controlsVisible && "pointer-events-none"
             )}
@@ -936,17 +936,17 @@ export default function FocusRoomPage() {
           const primaryAction =
             timer.status === "idle"
               ? {
-                  label: "Start",
-                  onClick: handleStart,
-                  icon: <Play className="h-4 w-4 sm:h-[18px] sm:w-[18px] fill-current" />,
-                }
+                label: "Start",
+                onClick: handleStart,
+                icon: <Play className="h-4 w-4 sm:h-[18px] sm:w-[18px] fill-current" />,
+              }
               : timer.status === "running"
-              ? {
+                ? {
                   label: "Pause",
                   onClick: pause,
                   icon: <Pause className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />,
                 }
-              : {
+                : {
                   label: "Resume",
                   onClick: handleResume,
                   icon: <Play className="h-4 w-4 sm:h-[18px] sm:w-[18px] fill-current" />,

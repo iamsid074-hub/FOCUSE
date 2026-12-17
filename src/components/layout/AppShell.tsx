@@ -247,7 +247,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header
           className={cn(
             "sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-canvas/85 px-4 backdrop-blur-xl md:px-8 [@media(orientation:landscape)_and_(max-height:540px)]:h-11",
-            isFocusRoute && "hidden md:flex"
+            isFocusRoute && "hidden"
           )}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -301,8 +301,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main
           className={cn(
-            "mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 md:px-8 md:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-3",
-            isFocusRoute ? "py-3" : "py-5"
+            "flex-1",
+            isFocusRoute
+              ? "w-full p-0"
+              : "mx-auto w-full max-w-6xl px-4 sm:px-6 md:px-8 md:py-8 [@media(orientation:landscape)_and_(max-height:540px)]:py-3 py-5"
           )}
         >
           {user && pendingLocalImport && !isFocusRoute ? (
@@ -346,6 +348,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AnimatePresence initial={false}>
             <motion.div
               key={pathname}
+              className={isFocusRoute ? "min-h-[100dvh] w-full" : undefined}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
