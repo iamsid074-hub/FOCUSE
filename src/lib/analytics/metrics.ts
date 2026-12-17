@@ -1,4 +1,5 @@
 import { toLocalDateKey } from "@/lib/format";
+import { DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import type {
   AchievementDefinition,
   DailyGoal,
@@ -466,7 +467,8 @@ export function computeDashboardAndAnalytics(
   const activeDayKeysInRange = new Set<string>();
 
   for (const s of rangeCompleted) {
-    const subject = s.subject?.trim() || "General";
+    const rawSubject = s.subject?.trim();
+    const subject = !rawSubject || rawSubject === "General" ? DEFAULT_SUBJECT : rawSubject;
     for (const slice of splitSessionAcrossLocalDays(s)) {
       if (rangeStartMs !== null && slice.dayStartMs < rangeStartMs) continue;
       rangeTotalSec += slice.seconds;

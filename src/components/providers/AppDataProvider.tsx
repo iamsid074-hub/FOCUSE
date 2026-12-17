@@ -7,7 +7,7 @@ import {
   computeLevelFromXp,
   evaluateAchievements,
 } from "@/lib/analytics/metrics";
-import { createEmptyWorkspace, DEFAULT_SETTINGS } from "@/lib/storage/defaults";
+import { createEmptyWorkspace, DEFAULT_SETTINGS, DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import { buildDemoWorkspace } from "@/lib/storage/demo-seed";
 import {
   clearLocalWorkspace,
@@ -87,6 +87,7 @@ interface AppDataContextValue {
   logDistraction: (reason: DistractionReason, notes?: string, sessionId?: string | null) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   updateProfile: (patch: Partial<Pick<UserProfile, "fullName" | "studyField" | "bio">>) => void;
+  // Workspace Management
   // Workspace Management & Local-to-Cloud Merge
   pendingLocalImport: { tasks: number; sessions: number; notes: number } | null;
   importLocalToCloud: () => Promise<void>;
@@ -281,7 +282,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         id: crypto.randomUUID(),
         title: input.title.trim(),
         description: input.description?.trim() ?? "",
-        subject: input.subject?.trim() || "General",
+        subject: input.subject?.trim() || DEFAULT_SUBJECT,
         priority: input.priority ?? "medium",
         status: "todo",
         deadline: input.deadline ?? null,
@@ -461,15 +462,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const nextTasks =
         newSession.taskId && addedMins > 0
           ? prev.tasks.map((t) => {
-              if (t.id !== newSession.taskId) return t;
-              updatedTaskForSync = {
-                ...t,
-                actualMinutes: t.actualMinutes + addedMins,
-                status: t.status === "todo" ? ("in_progress" as const) : t.status,
-                updatedAt: now,
-              };
-              return updatedTaskForSync;
-            })
+            if (t.id !== newSession.taskId) return t;
+            updatedTaskForSync = {
+              ...t,
+              actualMinutes: t.actualMinutes + addedMins,
+              status: t.status === "todo" ? ("in_progress" as const) : t.status,
+              updatedAt: now,
+            };
+            return updatedTaskForSync;
+          })
           : prev.tasks;
 
       const { newlyUnlocked } = evaluateAchievements(
@@ -602,14 +603,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const nextTasks =
         target.taskId && lostMins > 0
           ? prev.tasks.map((t) => {
-              if (t.id !== target.taskId) return t;
-              revertedTask = {
-                ...t,
-                actualMinutes: Math.max(0, t.actualMinutes - lostMins),
-                updatedAt: now,
-              };
-              return revertedTask;
-            })
+            if (t.id !== target.taskId) return t;
+            revertedTask = {
+              ...t,
+              actualMinutes: Math.max(0, t.actualMinutes - lostMins),
+              updatedAt: now,
+            };
+            return revertedTask;
+          })
           : prev.tasks;
 
       const nextXp = Math.max(0, prev.profile.xp - lostXp);
@@ -963,109 +964,109 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       await Promise.all([
         tasksMerge.added.length > 0
           ? supabase.from("tasks").upsert(
-              tasksMerge.added.map((t) => ({
-                id: t.id,
-                user_id: user.id,
-                title: t.title,
-                description: t.description,
-                subject: t.subject,
-                priority: t.priority,
-                status: t.status,
-                deadline: t.deadline,
-                estimated_minutes: t.estimatedMinutes,
-                actual_minutes: t.actualMinutes,
-                is_recurring: t.isRecurring,
-                recurrence_rule: t.recurrenceRule,
-                completed_at: t.completedAt,
-                created_at: t.createdAt,
-                updated_at: t.updatedAt,
-              })),
-              { onConflict: "id" }
-            )
+            tasksMerge.added.map((t) => ({
+              id: t.id,
+              user_id: user.id,
+              title: t.title,
+              description: t.description,
+              subject: t.subject,
+              priority: t.priority,
+              status: t.status,
+              deadline: t.deadline,
+              estimated_minutes: t.estimatedMinutes,
+              actual_minutes: t.actualMinutes,
+              is_recurring: t.isRecurring,
+              recurrence_rule: t.recurrenceRule,
+              completed_at: t.completedAt,
+              created_at: t.createdAt,
+              updated_at: t.updatedAt,
+            })),
+            { onConflict: "id" }
+          )
           : Promise.resolve(),
         sessionsMerge.added.length > 0
           ? supabase.from("focus_sessions").upsert(
-              sessionsMerge.added.map((s) => ({
-                id: s.id,
-                user_id: user.id,
-                task_id: s.taskId,
-                subject: s.subject,
-                session_type: s.sessionType,
-                mode: s.mode,
-                start_time: s.startTime,
-                end_time: s.endTime,
-                planned_duration_sec: s.plannedDurationSec,
-                actual_duration_sec: s.actualDurationSec,
-                completion_status: s.completionStatus,
-                productivity_rating: s.productivityRating,
-                distraction_count: s.distractionCount,
-                notes: s.notes,
-              })),
-              { onConflict: "id" }
-            )
+            sessionsMerge.added.map((s) => ({
+              id: s.id,
+              user_id: user.id,
+              task_id: s.taskId,
+              subject: s.subject,
+              session_type: s.sessionType,
+              mode: s.mode,
+              start_time: s.startTime,
+              end_time: s.endTime,
+              planned_duration_sec: s.plannedDurationSec,
+              actual_duration_sec: s.actualDurationSec,
+              completion_status: s.completionStatus,
+              productivity_rating: s.productivityRating,
+              distraction_count: s.distractionCount,
+              notes: s.notes,
+            })),
+            { onConflict: "id" }
+          )
           : Promise.resolve(),
         notesMerge.added.length > 0
           ? supabase.from("notes").upsert(
-              notesMerge.added.map((n) => ({
-                id: n.id,
-                user_id: user.id,
-                task_id: n.taskId,
-                title: n.title,
-                content: n.content,
-                tags: n.tags,
-                is_pinned: n.isPinned,
-                is_quick_capture: n.isQuickCapture,
-                created_at: n.createdAt,
-                updated_at: n.updatedAt,
-              })),
-              { onConflict: "id" }
-            )
+            notesMerge.added.map((n) => ({
+              id: n.id,
+              user_id: user.id,
+              task_id: n.taskId,
+              title: n.title,
+              content: n.content,
+              tags: n.tags,
+              is_pinned: n.isPinned,
+              is_quick_capture: n.isQuickCapture,
+              created_at: n.createdAt,
+              updated_at: n.updatedAt,
+            })),
+            { onConflict: "id" }
+          )
           : Promise.resolve(),
         addedGoals.length > 0
           ? supabase.from("daily_goals").upsert(
-              addedGoals.map((g) => ({
-                user_id: user.id,
-                goal_date: g.date,
-                target_minutes: g.targetMinutes,
-              })),
-              { onConflict: "user_id,goal_date" }
-            )
+            addedGoals.map((g) => ({
+              user_id: user.id,
+              goal_date: g.date,
+              target_minutes: g.targetMinutes,
+            })),
+            { onConflict: "user_id,goal_date" }
+          )
           : Promise.resolve(),
         presetsMerge.added.length > 0
           ? supabase.from("sound_presets").upsert(
-              presetsMerge.added.map((p) => ({
-                id: p.id,
-                user_id: user.id,
-                name: p.name,
-                volumes: p.volumes,
-                master_volume: p.masterVolume,
-                created_at: p.createdAt,
-              })),
-              { onConflict: "id" }
-            )
+            presetsMerge.added.map((p) => ({
+              id: p.id,
+              user_id: user.id,
+              name: p.name,
+              volumes: p.volumes,
+              master_volume: p.masterVolume,
+              created_at: p.createdAt,
+            })),
+            { onConflict: "id" }
+          )
           : Promise.resolve(),
         distractionsMerge.added.length > 0
           ? supabase.from("distraction_logs").upsert(
-              distractionsMerge.added.map((d) => ({
-                id: d.id,
-                user_id: user.id,
-                session_id: d.sessionId,
-                reason: d.reason,
-                notes: d.notes,
-                logged_at: d.loggedAt,
-              })),
-              { onConflict: "id" }
-            )
+            distractionsMerge.added.map((d) => ({
+              id: d.id,
+              user_id: user.id,
+              session_id: d.sessionId,
+              reason: d.reason,
+              notes: d.notes,
+              logged_at: d.loggedAt,
+            })),
+            { onConflict: "id" }
+          )
           : Promise.resolve(),
         newlyUnlocked.length > 0
           ? supabase.from("user_achievements").upsert(
-              newlyUnlocked.map((u) => ({
-                user_id: user.id,
-                achievement_id: u.achievementId,
-                unlocked_at: u.unlockedAt,
-              })),
-              { onConflict: "user_id,achievement_id" }
-            )
+            newlyUnlocked.map((u) => ({
+              user_id: user.id,
+              achievement_id: u.achievementId,
+              unlocked_at: u.unlockedAt,
+            })),
+            { onConflict: "user_id,achievement_id" }
+          )
           : Promise.resolve(),
         supabase
           .from("profiles")

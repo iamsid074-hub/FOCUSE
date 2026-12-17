@@ -18,6 +18,7 @@ import { LiquidSelect } from "@/components/ui/LiquidSelect";
 import { Button, EmptyState, Modal, PageHeader, Surface } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { formatDisplayDate, toLocalDateKey } from "@/lib/format";
+import { DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import type { RecurrenceRule, Task, TaskPriority } from "@/lib/types";
 
 type TaskView = "today" | "upcoming" | "completed" | "all";
@@ -52,7 +53,7 @@ export default function TasksPage() {
   // Task form state
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [subject, setSubject] = useState("General");
+  const [subject, setSubject] = useState(DEFAULT_SUBJECT);
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [deadline, setDeadline] = useState("");
   const [estimatedMinutes, setEstimatedMinutes] = useState(25);
@@ -62,7 +63,7 @@ export default function TasksPage() {
   const todayKey = toLocalDateKey();
 
   const subjects = useMemo(() => {
-    const set = new Set<string>(["General"]);
+    const set = new Set<string>([DEFAULT_SUBJECT]);
     workspace.tasks.forEach((t) => {
       if (t.subject) set.add(t.subject);
     });
@@ -99,7 +100,7 @@ export default function TasksPage() {
     setEditingTask(null);
     setTitle("");
     setDescription("");
-    setSubject("General");
+    setSubject(DEFAULT_SUBJECT);
     setPriority("medium");
     setDeadline("");
     setEstimatedMinutes(25);
@@ -129,7 +130,7 @@ export default function TasksPage() {
       updateTask(editingTask.id, {
         title: title.trim(),
         description: description.trim(),
-        subject: subject.trim() || "General",
+        subject: subject.trim() || DEFAULT_SUBJECT,
         priority,
         deadline: deadlineIso,
         estimatedMinutes: Math.max(5, estimatedMinutes),
@@ -140,7 +141,7 @@ export default function TasksPage() {
       createTask({
         title: title.trim(),
         description: description.trim(),
-        subject: subject.trim() || "General",
+        subject: subject.trim() || DEFAULT_SUBJECT,
         priority,
         deadline: deadlineIso,
         estimatedMinutes: Math.max(5, estimatedMinutes),

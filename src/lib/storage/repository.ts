@@ -1,5 +1,5 @@
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { createEmptyWorkspace, DEFAULT_SETTINGS } from "./defaults";
+import { createEmptyWorkspace, DEFAULT_SETTINGS, DEFAULT_SUBJECT } from "./defaults";
 import type {
   DailyGoal,
   DistractionLog,
@@ -19,6 +19,12 @@ function getLocalStorageKey(scopeId: string): string {
   return `${LOCAL_STORAGE_KEY_PREFIX}${scopeId}`;
 }
 
+function normalizeDefaultSubject(subject?: string | null): string {
+  const trimmed = subject?.trim();
+  if (!trimmed || trimmed === "General") return DEFAULT_SUBJECT;
+  return trimmed;
+}
+
 export function loadLocalWorkspace(scopeId = "local", email = ""): WorkspaceSnapshot {
   if (typeof window === "undefined") {
     return createEmptyWorkspace(scopeId, email);
@@ -33,8 +39,12 @@ export function loadLocalWorkspace(scopeId = "local", email = ""): WorkspaceSnap
       ...parsed,
       profile: { ...empty.profile, ...(parsed.profile ?? {}), id: scopeId },
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      tasks: Array.isArray(parsed.tasks)
+        ? parsed.tasks.map((t) => ({ ...t, subject: normalizeDefaultSubject(t.subject) }))
+        : [],
+      sessions: Array.isArray(parsed.sessions)
+        ? parsed.sessions.map((s) => ({ ...s, subject: normalizeDefaultSubject(s.subject) }))
+        : [],
       notes: Array.isArray(parsed.notes) ? parsed.notes : [],
       dailyGoals: Array.isArray(parsed.dailyGoals) ? parsed.dailyGoals : [],
       soundPresets: Array.isArray(parsed.soundPresets) ? parsed.soundPresets : [],
@@ -152,7 +162,7 @@ export async function fetchSupabaseWorkspace(
     id: r.id,
     title: r.title,
     description: r.description ?? "",
-    subject: r.subject ?? "General",
+    subject: normalizeDefaultSubject(r.subject),
     priority: r.priority,
     status: r.status,
     deadline: r.deadline,
@@ -168,7 +178,7 @@ export async function fetchSupabaseWorkspace(
   const sessions: FocusSession[] = (sessionsRes.data ?? []).map((r) => ({
     id: r.id,
     taskId: r.task_id,
-    subject: r.subject ?? "General",
+    subject: normalizeDefaultSubject(r.subject),
     sessionType: r.session_type,
     mode: r.mode,
     startTime: r.start_time,

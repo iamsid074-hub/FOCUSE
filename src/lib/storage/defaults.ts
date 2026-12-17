@@ -5,6 +5,8 @@ import type {
   WorkspaceSnapshot,
 } from "@/lib/types";
 
+export const DEFAULT_SUBJECT = "Cyber Security";
+
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: "dark",
   timeFormat: "24h",

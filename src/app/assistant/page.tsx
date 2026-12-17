@@ -15,6 +15,7 @@ import { useAppData } from "@/components/providers/AppDataProvider";
 import { Badge, Button, PageHeader, Surface } from "@/components/ui/primitives";
 import { computeDashboardAndAnalytics } from "@/lib/analytics/metrics";
 import { cn } from "@/lib/cn";
+import { DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import type { TaskPriority } from "@/lib/types";
 
 type AssistantAction = "chat" | "plan_goal" | "quiz" | "summarize";
@@ -181,7 +182,7 @@ export default function AssistantPage() {
       createTask({
         title: t.title,
         description: t.description,
-        subject: t.subject || "General",
+        subject: t.subject || DEFAULT_SUBJECT,
         priority: t.priority || "medium",
         estimatedMinutes: t.estimatedMinutes || 25,
       });

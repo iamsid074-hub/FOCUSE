@@ -18,7 +18,7 @@ import {
 import { soundEngine } from "@/lib/audio/sound-engine";
 import { formatDurationSeconds } from "@/lib/format";
 import { triggerHaptic } from "@/lib/haptics";
-import { createDefaultTimerState } from "@/lib/storage/defaults";
+import { createDefaultTimerState, DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import type {
   DistractionReason,
   FocusSession,
@@ -366,7 +366,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         // Persist completed focus session immediately so analytics/streaks never lose data
         const saved = recordFocusSession({
           taskId: current.taskId,
-          subject: linkedTask?.subject || "General",
+          subject: linkedTask?.subject || DEFAULT_SUBJECT,
           sessionType: "focus",
           mode: current.mode,
           startTime: startIso,
@@ -383,7 +383,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           sessionType: "focus",
           mode: current.mode,
           taskId: current.taskId,
-          subject: linkedTask?.subject || "General",
+          subject: linkedTask?.subject || DEFAULT_SUBJECT,
           startTime: startIso,
           endTime: endIso,
           plannedDurationSec: current.plannedDurationSec,
@@ -395,7 +395,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       } else {
         recordFocusSession({
           taskId: current.taskId,
-          subject: linkedTask?.subject || "General",
+          subject: linkedTask?.subject || DEFAULT_SUBJECT,
           sessionType: current.sessionType,
           mode: current.mode,
           startTime: startIso,
@@ -641,7 +641,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       const endTime = new Date(now).toISOString();
       const plannedDurationSec =
         timer.mode === "stopwatch" ? totalElapsed : timer.plannedDurationSec;
-      const subject = linkedTask?.subject || "General";
+      const subject = linkedTask?.subject || DEFAULT_SUBJECT;
 
       let savedSessionId: string | undefined;
       if (completionStatus === "completed") {
