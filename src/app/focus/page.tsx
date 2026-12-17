@@ -379,7 +379,7 @@ export default function FocusRoomPage() {
         }
       }}
       className={cn(
-        "relative flex flex-col items-center justify-center overflow-hidden transition-[opacity,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "@container relative flex flex-col items-center justify-center overflow-hidden transition-[opacity,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         exitingToHome && "opacity-0 blur-[6px] pointer-events-none",
         forceRotateToLandscape
           ? "fixed top-1/2 left-1/2 z-50 h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 p-4"
@@ -651,7 +651,7 @@ export default function FocusRoomPage() {
       {/* Center Timer Stage (mathematically centered in viewport) */}
       <div
         className={cn(
-          "relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center text-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center justify-center text-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           exitingToHome && "scale-[0.96]",
           landscapeMode
             ? "py-0"
@@ -699,13 +699,13 @@ export default function FocusRoomPage() {
           const isHourLayout = editingDuration || displaySeconds >= 3600;
           const timerTypographyClass = cn(
             "font-sans leading-none font-bold tracking-[-0.04em] tabular-nums select-none",
-            isHourLayout
-              ? "text-[clamp(3.15rem,14.5vw,4.5rem)] sm:text-[clamp(4.5rem,9vw,6.75rem)] md:text-[7.5rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(3.25rem,22dvh,7rem)]"
-              : "text-[4.5rem] sm:text-[6.75rem] md:text-[8.25rem] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4.75rem,30dvh,9.5rem)]",
-            landscapeMode &&
-              (isHourLayout
-                ? "text-[clamp(3.5rem,22vmin,9.5rem)] sm:text-[clamp(4.5rem,23vmin,10.5rem)]"
-                : "text-[clamp(5.25rem,31vmin,12rem)] sm:text-[clamp(6rem,30vmin,12rem)]"),
+            landscapeMode
+              ? isHourLayout
+                ? "text-[clamp(3.5rem,min(18.5cqw,34vmin),18rem)]"
+                : "text-[clamp(5.25rem,min(28cqw,40vmin),21rem)]"
+              : isHourLayout
+              ? "text-[clamp(3.25rem,min(18.5cqw,35dvh),18rem)] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(3.25rem,min(18.5cqw,30dvh),10rem)]"
+              : "text-[clamp(4.5rem,min(28cqw,36dvh),21rem)] [@media(orientation:landscape)_and_(max-height:540px)]:text-[clamp(4rem,min(26cqw,34dvh),11.5rem)]",
             textMain
           );
 
@@ -832,7 +832,7 @@ export default function FocusRoomPage() {
                         }}
                         className={cn(
                           timerTypographyClass,
-                          "w-[2.15ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none placeholder:text-current placeholder:opacity-45",
+                          "w-[2.05ch] rounded-2xl bg-transparent text-center opacity-75 transition focus:opacity-100 focus:outline-none placeholder:text-current placeholder:opacity-45",
                           isLightEnv ? "focus:bg-black/10" : "focus:bg-white/10"
                         )}
                       />
