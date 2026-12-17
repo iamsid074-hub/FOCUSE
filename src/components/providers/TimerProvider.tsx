@@ -9,7 +9,14 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  pauseMediaKeepAlive,
+  startMediaKeepAlive,
+  stopMediaKeepAlive,
+  syncTimerMediaSession,
+} from "@/lib/audio/media-session";
 import { soundEngine } from "@/lib/audio/sound-engine";
+import { formatDurationSeconds } from "@/lib/format";
 import { triggerHaptic } from "@/lib/haptics";
 import { createDefaultTimerState } from "@/lib/storage/defaults";
 import type {
@@ -507,6 +514,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const start = useCallback(() => {
     soundEngine.unlock();
+    startMediaKeepAlive();
     triggerHaptic(14);
     const now = Date.now();
     setNowMs(now);
@@ -537,6 +545,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [settings]);
 
   const pause = useCallback(() => {
+    pauseMediaKeepAlive();
     triggerHaptic(10);
     const now = Date.now();
     writeTimerSnapshot((prev) => {
@@ -556,6 +565,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const resume = useCallback(() => {
     soundEngine.unlock();
+    startMediaKeepAlive();
     triggerHaptic(14);
     const now = Date.now();
     setNowMs(now);
@@ -572,6 +582,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const reset = useCallback(() => {
+    stopMediaKeepAlive();
     writeTimerSnapshot((prev) => {
       const planned = getPlannedSecondsForMode(
         prev.mode,
@@ -613,6 +624,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [transitionToNextPhase]);
 
   const endSessionEarly = useCallback(() => {
+    stopMediaKeepAlive();
     triggerHaptic([12, 40, 12]);
     const now = Date.now();
     const totalElapsed =
@@ -740,6 +752,63 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     }
     writePendingSummary(null);
   }, [deleteFocusSession, pendingSummary]);
+
+  // Sync live browser tab title + OS Lock Screen / Notification MediaSession controls
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const linkedTask = tasks.find((t) => t.id === timer.taskId);
+    const phaseLabel =
+      timer.sessionType === "focus"
+        ? "Focusing"
+        : timer.sessionType === "short_break"
+        ? "Short Break"
+        : "Long Break";
+    const formatted = formatDurationSeconds(displaySeconds);
+
+    if (timer.status === "running") {
+      document.title = `${formatted} · ${phaseLabel} · FOCUS OS`;
+      startMediaKeepAlive();
+    } else if (timer.status === "paused") {
+      document.title = `Paused · ${formatted} · FOCUS OS`;
+      pauseMediaKeepAlive();
+    } else {
+      document.title = "FOCUS OS — Personal Productivity & Study Environment";
+      stopMediaKeepAlive();
+    }
+
+    syncTimerMediaSession({
+      status: timer.status,
+      title: linkedTask ? `${formatted} · ${linkedTask.title}` : `${formatted} · ${phaseLabel}`,
+      subtitle:
+        timer.status === "paused"
+          ? `Paused · FOCUS OS`
+          : linkedTask
+          ? `${phaseLabel} · ${linkedTask.subject}`
+          : "FOCUS OS",
+      durationSec: timer.mode === "stopwatch" ? 0 : timer.plannedDurationSec,
+      elapsedSec: elapsedSeconds,
+      onPlay: () => {
+        if (timer.status === "paused") resume();
+        else start();
+      },
+      onPause: pause,
+      onStop: endSessionEarly,
+    });
+  }, [
+    timer.status,
+    timer.sessionType,
+    timer.mode,
+    timer.plannedDurationSec,
+    timer.taskId,
+    displaySeconds,
+    elapsedSeconds,
+    tasks,
+    start,
+    pause,
+    resume,
+    endSessionEarly,
+  ]);
 
   return (
     <TimerContext.Provider

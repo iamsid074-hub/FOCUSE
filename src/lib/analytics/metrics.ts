@@ -84,6 +84,100 @@ export function getRangeStartDate(range: AnalyticsRange, now = new Date()): Date
   return d;
 }
 
+export interface SessionDaySlice {
+  dateKey: string;
+  dayStartMs: number;
+  seconds: number;
+}
+
+/**
+ * Splits a focus session across local midnight (00:00) boundaries proportionally
+ * by wall-clock overlap so cross-midnight sessions credit each day accurately.
+ */
+export function splitSessionAcrossLocalDays(session: FocusSession): SessionDaySlice[] {
+  const totalSec = Math.max(0, session.actualDurationSec);
+  if (totalSec === 0) return [];
+
+  const parsedStart = new Date(session.startTime).getTime();
+  const parsedEnd = new Date(session.endTime).getTime();
+  const startMs = Number.isFinite(parsedStart) ? parsedStart : Date.now() - totalSec * 1000;
+  const endMs =
+    Number.isFinite(parsedEnd) && parsedEnd > startMs ? parsedEnd : startMs + totalSec * 1000;
+
+  const wallSpanMs = endMs - startMs;
+  if (wallSpanMs <= 0) {
+    const d = new Date(startMs);
+    d.setHours(0, 0, 0, 0);
+    return [{ dateKey: toLocalDateKey(d), dayStartMs: d.getTime(), seconds: totalSec }];
+  }
+
+  const slices: SessionDaySlice[] = [];
+  const cursor = new Date(startMs);
+  cursor.setHours(0, 0, 0, 0);
+
+  while (cursor.getTime() < endMs) {
+    const dayStartMs = cursor.getTime();
+    const nextMidnight = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    const nextMidnightMs = nextMidnight.getTime();
+
+    const overlapStart = Math.max(startMs, dayStartMs);
+    const overlapEnd = Math.min(endMs, nextMidnightMs);
+    if (overlapEnd > overlapStart) {
+      slices.push({
+        dateKey: toLocalDateKey(cursor),
+        dayStartMs,
+        seconds: totalSec * ((overlapEnd - overlapStart) / wallSpanMs),
+      });
+    }
+    cursor.setTime(nextMidnightMs);
+  }
+
+  return slices;
+}
+
+function splitSessionAcrossLocalHours(
+  session: FocusSession
+): Array<{ hour: number; dayStartMs: number; seconds: number }> {
+  const totalSec = Math.max(0, session.actualDurationSec);
+  if (totalSec === 0) return [];
+
+  const parsedStart = new Date(session.startTime).getTime();
+  const parsedEnd = new Date(session.endTime).getTime();
+  const startMs = Number.isFinite(parsedStart) ? parsedStart : Date.now() - totalSec * 1000;
+  const endMs =
+    Number.isFinite(parsedEnd) && parsedEnd > startMs ? parsedEnd : startMs + totalSec * 1000;
+
+  const wallSpanMs = endMs - startMs;
+  if (wallSpanMs <= 0) {
+    const d = new Date(startMs);
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    return [{ hour: d.getHours(), dayStartMs: day.getTime(), seconds: totalSec }];
+  }
+
+  const slices: Array<{ hour: number; dayStartMs: number; seconds: number }> = [];
+  const cursor = new Date(startMs);
+  cursor.setMinutes(0, 0, 0);
+
+  while (cursor.getTime() < endMs) {
+    const hourStartMs = cursor.getTime();
+    const nextHourMs = hourStartMs + 3600 * 1000;
+    const overlapStart = Math.max(startMs, hourStartMs);
+    const overlapEnd = Math.min(endMs, nextHourMs);
+
+    if (overlapEnd > overlapStart) {
+      const day = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+      slices.push({
+        hour: cursor.getHours(),
+        dayStartMs: day.getTime(),
+        seconds: totalSec * ((overlapEnd - overlapStart) / wallSpanMs),
+      });
+    }
+    cursor.setTime(nextHourMs);
+  }
+
+  return slices;
+}
+
 export function filterSessionsByRange(
   sessions: FocusSession[],
   range: AnalyticsRange,
@@ -92,7 +186,10 @@ export function filterSessionsByRange(
   const completed = sessions.filter(isGenuineCompletedFocusSession);
   const start = getRangeStartDate(range, now);
   if (!start) return completed;
-  return completed.filter((s) => new Date(s.startTime) >= start);
+  const startMs = start.getTime();
+  return completed.filter((s) =>
+    splitSessionAcrossLocalDays(s).some((slice) => slice.dayStartMs >= startMs)
+  );
 }
 
 export function getDailyTargetForDate(
@@ -108,8 +205,9 @@ export function computeMinutesByDate(sessions: FocusSession[]): Map<string, numb
   const map = new Map<string, number>();
   for (const s of sessions) {
     if (!isGenuineCompletedFocusSession(s)) continue;
-    const key = toLocalDateKey(s.startTime);
-    map.set(key, (map.get(key) ?? 0) + s.actualDurationSec / 60);
+    for (const slice of splitSessionAcrossLocalDays(s)) {
+      map.set(slice.dateKey, (map.get(slice.dateKey) ?? 0) + slice.seconds / 60);
+    }
   }
   return map;
 }
@@ -359,34 +457,50 @@ export function computeDashboardAndAnalytics(
     });
   }
 
-  // Range aggregate stats
-  const rangeTotalMinutes = Math.round(
-    rangeCompleted.reduce((sum, s) => sum + s.actualDurationSec / 60, 0)
-  );
+  const rangeStart = getRangeStartDate(range, now);
+  const rangeStartMs = rangeStart ? rangeStart.getTime() : null;
+
+  // Range aggregate stats (respecting cross-midnight boundary splits)
+  let rangeTotalSec = 0;
+  const subjectMap = new Map<string, number>();
+  const activeDayKeysInRange = new Set<string>();
+
+  for (const s of rangeCompleted) {
+    const subject = s.subject?.trim() || "General";
+    for (const slice of splitSessionAcrossLocalDays(s)) {
+      if (rangeStartMs !== null && slice.dayStartMs < rangeStartMs) continue;
+      rangeTotalSec += slice.seconds;
+      subjectMap.set(subject, (subjectMap.get(subject) ?? 0) + slice.seconds / 60);
+      activeDayKeysInRange.add(slice.dateKey);
+    }
+  }
+
+  const rangeTotalMinutes = Math.round(rangeTotalSec / 60);
   const rangeSessionCount = rangeCompleted.length;
   const averageSessionMinutes =
     rangeSessionCount > 0 ? Math.round(rangeTotalMinutes / rangeSessionCount) : 0;
 
   // Subject distribution
-  const subjectMap = new Map<string, number>();
-  for (const s of rangeCompleted) {
-    const subject = s.subject?.trim() || "General";
-    subjectMap.set(subject, (subjectMap.get(subject) ?? 0) + s.actualDurationSec / 60);
-  }
   const subjectDistribution = Array.from(subjectMap.entries())
     .map(([subject, mins]) => ({ subject, minutes: Math.round(mins) }))
     .sort((a, b) => b.minutes - a.minutes);
 
-  // Best productivity hours (0-23)
+  // Best productivity hours (0-23, split cleanly across hour boundaries)
   const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({
     hour,
     label: `${String(hour).padStart(2, "0")}:00`,
     minutes: 0,
   }));
+  const hourSecondsAcc = new Array<number>(24).fill(0);
   for (const s of rangeCompleted) {
-    const hour = new Date(s.startTime).getHours();
-    hourBuckets[hour].minutes += Math.round(s.actualDurationSec / 60);
+    for (const hSlice of splitSessionAcrossLocalHours(s)) {
+      if (rangeStartMs !== null && hSlice.dayStartMs < rangeStartMs) continue;
+      hourSecondsAcc[hSlice.hour] += hSlice.seconds;
+    }
   }
+  hourBuckets.forEach((b, idx) => {
+    b.minutes = Math.round(hourSecondsAcc[idx] / 60);
+  });
   const bestHour = hourBuckets.reduce(
     (best, curr) => (curr.minutes > best.minutes ? curr : best),
     hourBuckets[0]
@@ -426,7 +540,7 @@ export function computeDashboardAndAnalytics(
 
   // Consistency in range
   const rangeDays = range === "7d" ? 7 : range === "30d" ? 30 : range === "90d" ? 90 : Math.max(1, minutesByDate.size);
-  const activeDaysInRange = new Set(rangeCompleted.map((s) => toLocalDateKey(s.startTime))).size;
+  const activeDaysInRange = activeDayKeysInRange.size;
   const focusConsistency = Math.min(100, Math.round((activeDaysInRange / rangeDays) * 100));
 
   // Task completion rate

@@ -8,9 +8,11 @@ import {
   computeMinutesByDate,
   getDailyTargetForDate,
   isGenuineCompletedFocusSession,
+  splitSessionAcrossLocalDays,
 } from "@/lib/analytics/metrics";
 import { cn } from "@/lib/cn";
 import { formatDurationSeconds, formatMinutesReadable, toLocalDateKey } from "@/lib/format";
+import type { FocusSession } from "@/lib/types";
 
 export default function StudyCalendarPage() {
   const { workspace, setDailyGoalForDate } = useAppData();
@@ -71,13 +73,22 @@ export default function StudyCalendarPage() {
     });
   }, [selectedDateKey, minutesByDate]);
 
-  const selectedSessions = useMemo(
-    () =>
-      workspace.sessions.filter(
-        (s) => isGenuineCompletedFocusSession(s) && toLocalDateKey(s.startTime) === selectedDateKey
-      ),
-    [workspace.sessions, selectedDateKey]
-  );
+  const selectedSessions = useMemo(() => {
+    const entries: Array<{ session: FocusSession; secondsOnDay: number; isSplit: boolean }> = [];
+    for (const s of workspace.sessions) {
+      if (!isGenuineCompletedFocusSession(s)) continue;
+      const slices = splitSessionAcrossLocalDays(s);
+      const match = slices.find((sl) => sl.dateKey === selectedDateKey);
+      if (match && match.seconds > 0) {
+        entries.push({
+          session: s,
+          secondsOnDay: Math.round(match.seconds),
+          isSplit: slices.length > 1,
+        });
+      }
+    }
+    return entries;
+  }, [workspace.sessions, selectedDateKey]);
 
   const selectedScheduledTasks = useMemo(
     () =>
@@ -299,7 +310,7 @@ export default function StudyCalendarPage() {
               <p className="mt-2 text-xs text-text-secondary">No completed sessions on this day.</p>
             ) : (
               <ul className="mt-2.5 space-y-2">
-                {selectedSessions.map((s) => {
+                {selectedSessions.map(({ session: s, secondsOnDay, isSplit }) => {
                   const task = workspace.tasks.find((t) => t.id === s.taskId);
                   return (
                     <li
@@ -310,11 +321,14 @@ export default function StudyCalendarPage() {
                         <p className="truncate font-medium text-text-primary">
                           {task ? task.title : s.subject}
                         </p>
-                        <p className="text-[11px] text-text-tertiary">{s.mode.replace("_", " ")}</p>
+                        <p className="text-[11px] text-text-tertiary">
+                          {s.mode.replace("_", " ")}
+                          {isSplit ? " · split across midnight" : ""}
+                        </p>
                       </div>
                       <span className="inline-flex items-center gap-1 font-mono text-text-secondary tabular-nums shrink-0">
                         <Clock className="h-3 w-3" />
-                        {formatDurationSeconds(s.actualDurationSec)}
+                        {formatDurationSeconds(secondsOnDay)}
                       </span>
                     </li>
                   );
