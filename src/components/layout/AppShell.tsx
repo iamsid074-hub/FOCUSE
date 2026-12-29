@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  GraduationCap,
   Home,
   Menu,
   Palette,
@@ -44,6 +45,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { label: "Home", href: "/", icon: Home },
       { label: "Focus Room", href: "/focus", icon: Timer },
+      { label: "Course", href: "/course", icon: GraduationCap },
       { label: "Tasks", href: "/tasks", icon: CheckSquare },
       { label: "Sounds", href: "/sounds", icon: Volume2 },
       { label: "Notes", href: "/notes", icon: FileText },

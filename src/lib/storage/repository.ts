@@ -1,6 +1,13 @@
+import { toLocalDateKey } from "@/lib/format";
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { createEmptyWorkspace, DEFAULT_SETTINGS, DEFAULT_SUBJECT } from "./defaults";
+import {
+  createDefaultCourseProgress,
+  createEmptyWorkspace,
+  DEFAULT_SETTINGS,
+  DEFAULT_SUBJECT,
+} from "./defaults";
 import type {
+  CourseProgress,
   DailyGoal,
   DistractionLog,
   FocusSession,
@@ -25,13 +32,33 @@ function normalizeDefaultSubject(subject?: string | null): string {
   return trimmed;
 }
 
+function normalizeCourseProgress(raw?: Partial<CourseProgress> | null): CourseProgress {
+  const todayKey = typeof window !== "undefined" ? toLocalDateKey() : "";
+  const base = createDefaultCourseProgress(todayKey);
+  if (!raw) return base;
+  return {
+    courseId: raw.courseId || base.courseId,
+    startDate: raw.startDate || todayKey,
+    completedTopics: Array.isArray(raw.completedTopics) ? raw.completedTopics : [],
+    dailyActiveStage:
+      raw.dailyActiveStage && typeof raw.dailyActiveStage === "object"
+        ? raw.dailyActiveStage
+        : {},
+  };
+}
+
 export function loadLocalWorkspace(scopeId = "local", email = ""): WorkspaceSnapshot {
   if (typeof window === "undefined") {
     return createEmptyWorkspace(scopeId, email);
   }
   try {
     const raw = window.localStorage.getItem(getLocalStorageKey(scopeId));
-    if (!raw) return createEmptyWorkspace(scopeId, email);
+    if (!raw) {
+      return {
+        ...createEmptyWorkspace(scopeId, email),
+        courseProgress: normalizeCourseProgress(null),
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<WorkspaceSnapshot>;
     const empty = createEmptyWorkspace(scopeId, email);
     return {
@@ -52,6 +79,7 @@ export function loadLocalWorkspace(scopeId = "local", email = ""): WorkspaceSnap
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements)
         ? parsed.unlockedAchievements
         : [],
+      courseProgress: normalizeCourseProgress(parsed.courseProgress),
       isDemoData: Boolean(parsed.isDemoData),
     };
   } catch {
@@ -256,6 +284,8 @@ export async function fetchSupabaseWorkspace(
       }
     : { ...DEFAULT_SETTINGS };
 
+  const existingLocal = loadLocalWorkspace(userId, email);
+
   return {
     profile,
     tasks,
@@ -265,6 +295,7 @@ export async function fetchSupabaseWorkspace(
     soundPresets,
     distractionLogs,
     unlockedAchievements,
+    courseProgress: existingLocal.courseProgress,
     settings,
     isDemoData: false,
   };

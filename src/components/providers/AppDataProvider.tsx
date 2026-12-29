@@ -8,6 +8,8 @@ import {
   evaluateAchievements,
   isGenuineCompletedFocusSession,
 } from "@/lib/analytics/metrics";
+import { COURSE_TOPIC_BY_ID } from "@/lib/course/pen200";
+import { toLocalDateKey } from "@/lib/format";
 import { createEmptyWorkspace, DEFAULT_SETTINGS, DEFAULT_SUBJECT } from "@/lib/storage/defaults";
 import { buildDemoWorkspace } from "@/lib/storage/demo-seed";
 import {
@@ -88,6 +90,10 @@ interface AppDataContextValue {
   logDistraction: (reason: DistractionReason, notes?: string, sessionId?: string | null) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   updateProfile: (patch: Partial<Pick<UserProfile, "fullName" | "studyField" | "bio">>) => void;
+  // Course Progress (Select-Only)
+  toggleCourseTopicOnDate: (topicId: string, dateKey?: string) => void;
+  setCourseDayStage: (dateKey: string, stageId: string | null) => void;
+  setCourseStartDate: (startDate: string) => void;
   // Workspace Management
   // Workspace Management & Local-to-Cloud Merge
   pendingLocalImport: { tasks: number; sessions: number; notes: number } | null;
@@ -1079,6 +1085,78 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     setPendingLocalImport(null);
   }, [user]);
 
+  const toggleCourseTopicOnDate = useCallback((topicId: string, dateKey?: string) => {
+    const targetDate = dateKey || toLocalDateKey();
+    const topicMeta = COURSE_TOPIC_BY_ID.get(topicId);
+    const nowIso = new Date().toISOString();
+
+    setWorkspace((prev) => {
+      const current = prev.courseProgress;
+      const startDate = current.startDate || toLocalDateKey();
+      const existsOnDate = current.completedTopics.some(
+        (item) => item.topicId === topicId && item.completedDate === targetDate
+      );
+
+      let nextTopics = current.completedTopics;
+      const nextStages = { ...current.dailyActiveStage };
+
+      if (existsOnDate) {
+        nextTopics = current.completedTopics.filter(
+          (item) => !(item.topicId === topicId && item.completedDate === targetDate)
+        );
+      } else {
+        nextTopics = [
+          ...current.completedTopics.filter((item) => item.topicId !== topicId),
+          { topicId, completedDate: targetDate, completedAt: nowIso },
+        ];
+        if (topicMeta && !nextStages[targetDate]) {
+          nextStages[targetDate] = topicMeta.stageId;
+        }
+      }
+
+      return {
+        ...prev,
+        courseProgress: {
+          ...current,
+          startDate,
+          completedTopics: nextTopics,
+          dailyActiveStage: nextStages,
+        },
+      };
+    });
+  }, []);
+
+  const setCourseDayStage = useCallback((dateKey: string, stageId: string | null) => {
+    setWorkspace((prev) => {
+      const current = prev.courseProgress;
+      const nextStages = { ...current.dailyActiveStage };
+      if (!stageId) {
+        delete nextStages[dateKey];
+      } else {
+        nextStages[dateKey] = stageId;
+      }
+      return {
+        ...prev,
+        courseProgress: {
+          ...current,
+          startDate: current.startDate || toLocalDateKey(),
+          dailyActiveStage: nextStages,
+        },
+      };
+    });
+  }, []);
+
+  const setCourseStartDate = useCallback((startDate: string) => {
+    if (!startDate) return;
+    setWorkspace((prev) => ({
+      ...prev,
+      courseProgress: {
+        ...prev.courseProgress,
+        startDate,
+      },
+    }));
+  }, []);
+
   const exportPersonalData = useCallback(() => {
     const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1145,6 +1223,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         logDistraction,
         updateSettings,
         updateProfile,
+        toggleCourseTopicOnDate,
+        setCourseDayStage,
+        setCourseStartDate,
         pendingLocalImport,
         importLocalToCloud,
         dismissLocalImport,

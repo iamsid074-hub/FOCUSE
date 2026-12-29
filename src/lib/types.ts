@@ -183,6 +183,19 @@ export interface PersistedTimerState {
   customFocusSeconds?: number;
 }
 
+export interface CourseTopicLog {
+  topicId: string;
+  completedDate: string; // YYYY-MM-DD
+  completedAt: string; // ISO timestamp
+}
+
+export interface CourseProgress {
+  courseId: string;
+  startDate: string; // YYYY-MM-DD
+  completedTopics: CourseTopicLog[];
+  dailyActiveStage: Record<string, string>; // YYYY-MM-DD -> stageId
+}
+
 export interface WorkspaceSnapshot {
   profile: UserProfile;
   tasks: Task[];
@@ -192,6 +205,7 @@ export interface WorkspaceSnapshot {
   soundPresets: SoundPreset[];
   distractionLogs: DistractionLog[];
   unlockedAchievements: UnlockedAchievement[];
+  courseProgress: CourseProgress;
   settings: UserSettings;
   isDemoData: boolean;
 }

@@ -1,4 +1,9 @@
-import { DEFAULT_SETTINGS, createDefaultProfile } from "./defaults";
+import { toLocalDateKey } from "@/lib/format";
+import {
+  DEFAULT_SETTINGS,
+  createDefaultCourseProgress,
+  createDefaultProfile,
+} from "./defaults";
 import { computeLevelFromXp, evaluateAchievements, calculateSessionXp } from "@/lib/analytics/metrics";
 import type { FocusSession, Note, Task, WorkspaceSnapshot } from "@/lib/types";
 
@@ -194,6 +199,7 @@ export function buildDemoWorkspace(profileId = "local", email = ""): WorkspaceSn
       },
     ],
     unlockedAchievements: newlyUnlocked,
+    courseProgress: createDefaultCourseProgress(toLocalDateKey()),
     settings: {
       ...DEFAULT_SETTINGS,
       distractionDomains: ["x.com", "reddit.com", "youtube.com"],

@@ -1,4 +1,5 @@
 import type {
+  CourseProgress,
   PersistedTimerState,
   UserProfile,
   UserSettings,
@@ -46,6 +47,15 @@ export function createDefaultProfile(id = "local", email = ""): UserProfile {
   };
 }
 
+export function createDefaultCourseProgress(startDate = ""): CourseProgress {
+  return {
+    courseId: "pen-200",
+    startDate,
+    completedTopics: [],
+    dailyActiveStage: {},
+  };
+}
+
 export function createEmptyWorkspace(id = "local", email = ""): WorkspaceSnapshot {
   return {
     profile: createDefaultProfile(id, email),
@@ -56,6 +66,7 @@ export function createEmptyWorkspace(id = "local", email = ""): WorkspaceSnapsho
     soundPresets: [],
     distractionLogs: [],
     unlockedAchievements: [],
+    courseProgress: createDefaultCourseProgress(""),
     settings: { ...DEFAULT_SETTINGS },
     isDemoData: false,
   };
